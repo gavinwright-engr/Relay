@@ -1,0 +1,14 @@
+.DS_Store
+__pycache__/
+*.py[cod]
+.venv/
+.env
+*.sqlite*
+*.jsonl
+*.pgn
+*.epgn
+*.bin
+*.zip
+captures/
+Recorded games/
+initial-scores.json

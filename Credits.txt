@@ -1,0 +1,22 @@
+Relay 0.1 · Independent personal edition · 2026
+The original program sources shipped here are provided under GNU GPL v3
+or later, without warranty. See COPYING.txt. Personal game data is separate
+from the software. There is no affiliation with Digital Game Technology.
+
+Python chess 1.11.2 by Niklas Fiekas and contributors, GPL-3.0-or-later.
+Bundled as source in vendor/chess. https://github.com/niklasf/python-chess
+Piece SVG artwork by Colin M.L. Burnett (Cburnett) as distributed in
+chess.svg, GPL-compatible license. https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces
+pySerial 3.5 by Chris Liechti and contributors, BSD, bundled source in
+vendor/serial. See licenses/pyserial.txt. https://github.com/pyserial/pyserial
+Inter and Newsreader under the SIL Open Font License. Lucide icons including
+Feather derivatives, ISC/MIT licenses. See the respective files in licenses.
+
+Stockfish.js 17.1.0 Lite single thread by Chess.com and contributors,
+based on Stockfish, GNU GPL v3. The engine JS and WebAssembly in web/
+are unmodified build artifacts. See licenses/Copying.txt and licenses/AUTHORS.
+Free corresponding source and build scripts for this release are available at
+https://github.com/nmrugg/stockfish.js/tree/602fd7e1a571a2be71f242942db90483731f2a1f
+https://github.com/nmrugg/stockfish.js/archive/602fd7e1a571a2be71f242942db90483731f2a1f.tar.gz
+Release package at https://registry.npmjs.org/stockfish/-/stockfish-17.1.0.tgz
+Net credits and identifiers are in the header of the included engine JS.
