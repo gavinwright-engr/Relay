@@ -31,16 +31,17 @@ function nav(a,k,title,n,yes){return '<button class="nav '+(yes?'active':'')+'" 
 function folders(){return [...new Set(list.filter(r=>!r.trash).map(r=>r.collection).filter(Boolean))]}
 function sidebar(){
  const items=list.filter(r=>!r.trash),n=key=>items.filter(r=>r[key]).length
- html('side','<div class="brand"><img src="/mark.svg" alt=""><div><b>Relay</b><span>WRIGHTEC</span></div></div>'+nav('connect','plus',active?'View recording':'New recording',null,false).replace('class="nav ','class="nav new ')+
- nav('review','chess-knight','Game review',null,page==='review')+nav('lib','library','All games',items.length,page==='library'&&filter==='all')+nav('live','radio','Live board',active?'<i class="dot live"></i>':null,page==='live')+
+ html('side','<div class="brand" data-act="home"><img src="/mark.svg" alt=""><div><b>Relay</b><span>WRIGHTEC</span></div></div>'+nav('connect','plus',active?'View recording':'New recording',null,false).replace('class="nav ','class="nav new ')+
+ nav('home','arrow-left','Recordings',null,false)+nav('lib','library','All games',items.length,page==='library'&&filter==='all')+nav('live','radio','Live board',active?'<i class="dot live"></i>':null,page==='live')+
  '<div class="sbreak"></div><div class="tag">Library</div>'+nav('favorites','star','Favorites',n('star'),page==='library'&&filter==='favorites')+nav('attention','flag','Needs review',n('review'),page==='library'&&filter==='attention')+nav('trash','trash','Trash',list.filter(r=>r.trash).length,page==='library'&&filter==='trash')+
  '<div class="tag">Collections</div>'+folders().map((f,i)=>nav('folder-'+i,'folder-open',f,items.filter(x=>x.collection===f).length,page==='library'&&filter==='folder'&&folder===f)).join('')+
  '<div class="spacer"></div><button class="nav device" data-act="connect">'+ico('cable')+'<span><strong>'+(active?'DGT board':'Connect board')+'</strong><small>'+esc(active?live.status||'Connecting…':'USB or Bluetooth')+'</small></span>'+(active?'<i class="dot live"></i>':ico('chevron-right'))+'</button>'+nav('prefs','settings-2','Settings',null,false))
 }
 function header(t,sub,tools){
+ if(page==='review')return html('top','<div class="row">'+ib('home','arrow-left','Recordings')+'<div><h1>Game review</h1><div class="subtitle">'+esc(sub)+'</div></div></div><div class="row">'+tools+'</div>')
  html('top','<div class="row">'+ib('menu','menu','Menu','mobile')+'<div><h1>'+esc(t)+'</h1><div class="subtitle">'+esc(sub)+'</div></div></div><div class="row">'+tools+'</div>')
 }
-function go(p){pause();document.body.classList.remove('menu','focus');page=p;sel='';sidebar();window.scrollTo(0,0)}
+function go(p){pause();document.body.classList.remove('menu','focus');page=p;document.body.dataset.page=p;sel='';sidebar();window.scrollTo(0,0)}
 async function refresh(){list=await api('library');sidebar()}
 const files='abcdefgh',coord=i=>files[i%8]+(8-Math.floor(i/8));
 function board(s,flip,pick='',interactive=true){
@@ -108,7 +109,7 @@ async function openGame(id,where,keep=false){
  at=Math.max(0,Math.min(g.states.length-1,where??g.states.length-1))
  if(!keep)tab='Moves'
  go('review');let o=hdr();if(!o)return library()
- header('Game review',day(o.h.Date)+'   ·   '+o.count+(o.count===1?' half-move':' half-moves'),button('import','Import','upload')+button('export','Export PGN','download','primary'))
+ header('Game review',day(o.h.Date)+'   ·   '+o.count+(o.count===1?' half-move':' half-moves'),button('export','Export PGN','download')+button('send','Review online','arrow-up-right','primary','aria-label="Review online"'))
  html('view','<div class="workspace"><div class="stage" id="stage"><div id="above"></div><div class="board" id="chess"></div><div id="below"></div><div id="controls" class="controls"></div></div><div class="panel review" id="review"><div class="panelhead" id="panelhead"></div><div class="tabs" id="tabs"></div><div id="notation"></div><div id="engine"></div></div></div>')
  remember();paint();layout();showTab();requestAnimationFrame(()=>{layout();scrollPly()})
 }
@@ -226,7 +227,7 @@ function drawList(){
  if(sort==='length')visible.sort((a,b)=>b.count-a.count)
  if(sort==='date')visible.sort((a,b)=>((b.h.Date||'')+(b.h.Time||'')).replaceAll('?','0').localeCompare(((a.h.Date||'')+(a.h.Time||'')).replaceAll('?','0')))
  const visibleIds=new Set(visible.map(v=>v.id));selected=new Set([...selected].filter(v=>visibleIds.has(v)))
- html('selectbar','<div class="spread selectbar"><small>'+(selected.size?selected.size+' selected':visible.length+(visible.length===1?' game':' games'))+'</small><div class="row wrap">'+(selected.size?(filter==='trash'?button('recover','Restore','archive','slim'):button('organize','Collect','folder-plus','slim')+button('remove','Trash','trash','slim')):'')+button('bulkexport',selected.size?'Export':'Export all','download','slim',visible.length?'':'disabled')+'</div></div>')
+ html('selectbar','<div class="spread selectbar"><small>'+(selected.size?selected.size+' selected':visible.length+(visible.length===1?' game':' games'))+'</small><div class="row wrap">'+(selected.size?(filter==='trash'?button('recover','Restore','archive','slim'):button('sendselected','Review','arrow-up-right','slim')+button('organize','Collect','folder-plus','slim')+button('remove','Trash','trash','slim')):'')+button('bulkexport',selected.size?'Export':'Export all','download','slim',visible.length?'':'disabled')+'</div></div>')
  html('entries',visible.length?'<div class="entry head"><input type="checkbox" aria-label="Select all" id="selectall" '+(selected.size===visible.length?'checked':'')+'><span>Players</span><span class="meta">Event</span><span class="cnt">Moves</span><span>Result</span><span></span><span></span></div>'+visible.map(o=>{
    let h=o.h
    return '<div class="entry" data-id="'+o.id+'"><input aria-label="Select game '+o.id+'" type="checkbox" data-check="'+o.id+'" '+(selected.has(o.id)?'checked':'')+'><div class="clip"><button data-act="open" class="clip" style="max-width:100%;display:block;text-align:left"><strong class="clip">'+esc(title(h,'White')+'  ·  '+title(h,'Black'))+'</strong><small>'+esc(day(h.Date)+'  ·  '+(h.Time||'Game '+o.id))+'</small></button></div><div class="meta clip">'+esc(h.Event)+'<br><small>'+esc(h.Round==='?'?o.source:'Round '+h.Round)+'</small></div><span class="cnt">'+Math.ceil(o.count/2)+'</span><span class="badge">'+result(h.Result)+'</span><span class="warning" title="'+(o.review?'Incomplete score or inferred move':'')+'">'+(o.review?ico('flag'):'')+'</span>'+ib('star','star','Favorite',o.star?'fav on':'fav')+'</div>'
@@ -251,7 +252,8 @@ async function importGames(inputs){
  }catch(e){fails.push(d.name+' · '+e.message)}
  await refresh()
  if(page==='library')drawList()
- if(ids.length)await openGame(ids[0])
+ drawHome()
+ if(ids.length&&!fails.length){close();return finishGames(ids)}
  if(fails.length)modal('Import report','<p>'+ids.length+' added · '+skip+' duplicates</p><p class="err">'+esc(fails.join(' / '))+'</p>')
  else{close();toast(ids.length+' added · '+skip+' already in library')}
 }
@@ -274,47 +276,11 @@ function manual(){
  modal('New game','<div class="stack">'+drop('variant','Starting position',[['normal','Standard'],['fen','Custom FEN'],['960','Chess960']],'normal')+field('start','FEN or Chess960 index','','Leave blank for a standard game')+'</div>',button('create','Open board','plus','primary'))
 }
 function settings(){
- modal('Settings','<div class="stack">'+drop('speed','Replay interval',[[500,'0.5 seconds'],[900,'0.9 seconds'],[1500,'1.5 seconds'],[2500,'2.5 seconds']],prefs.speed||900)+drop('depth','Stockfish depth',[[9,'9 · Fast'],[12,'12 · Standard'],[14,'14 · Detailed'],[17,'17 · Deep']],prefs.depth||14)+drop('colors','Board palette',[['sage','Sage'],['wood','Walnut'],['blue','Slate']],prefs.colors||'sage')+'<div class="hint">Your library and board captures stay on this computer. Back up your games before moving machines.</div>'+button('files','Open recordings folder','folder-open')+button('backup','Download library backup','archive')+button('help','Recording guide & keyboard shortcuts','circle-question-mark')+button('quit','Quit Relay','log-out')+'</div>',button('apply','Apply settings','check','primary'))
+ modal('Settings','<div class="stack">'+drop('speed','Replay interval',[[500,'0.5 seconds'],[900,'0.9 seconds'],[1500,'1.5 seconds'],[2500,'2.5 seconds']],prefs.speed||900)+drop('depth','Stockfish depth',[[9,'9 · Fast'],[12,'12 · Standard'],[14,'14 · Detailed'],[17,'17 · Deep']],prefs.depth||14)+drop('colors','Board palette',[['sage','Sage'],['wood','Walnut'],['blue','Slate']],prefs.colors||'sage')+'<div class="hint">Recordings stay on this Mac. Online review shares only the PGN you preview. Back up your library before switching computers.</div>'+(prefs.autoDevice?button('forget','Disable automatic recording','unplug'):'')+button('files','Open recordings folder','folder-open')+button('backup','Download library backup','archive')+button('help','Recording guide & keyboard shortcuts','circle-question-mark')+button('quit','Quit Relay','log-out')+'</div>',button('apply','Apply settings','check','primary'))
 }
 function palette(){let p=({wood:['#f1dcb4','#ad825f'],blue:['#e6eced','#7995ac'],sage:['#e6e3d2','#779b88']})[prefs.colors||'sage'];for(let i=0;i<2;i++)document.documentElement.style.setProperty('--sq'+(i+1),p[i])}
 let ports=[],liveLabels={},polling=false,lastState='',lastHash='',liveFlip=false
 let continuing=null
-async function connect(mem=false,resume=false){
- if(active)return livePage()
- if($('modal').open&&$('lw'))liveLabels={White:val('lw'),Black:val('lb'),Event:val('event')}
- continuing=resume?{id:game.id,rev:game.rev,at}:null
- if(resume&&!$('lw'))liveLabels={White:title(hdr().h,'White'),Black:title(hdr().h,'Black'),Event:hdr().h.Event}
- ports=await api('ports')
- modal(resume?'Continue on board':mem?'Read board memory':'New recording','<div class="stack">'+(resume?'<div class="hint">Set the board to '+esc(plyname(at))+'. Relay waits for an exact match and saves the continued moves as a new recording. The original stays intact.</div>':'')+(ports.length?drop('port','DGT serial port',ports.map(o=>[o.path,o.label+' · '+o.path]),ports[0].path):'<div class="hint warn">No serial ports found. Connect the board by USB or pair it in Bluetooth settings, then refresh.</div>')+
- '<small>Close LiveChess and other recorders first. Choose only your board’s serial port. USB is recommended.</small><div class="grid2">'+field('lw','White',liveLabels.White,'Player name')+field('lb','Black',liveLabels.Black,'Player name')+'</div>'+field('event','Event',liveLabels.Event||'DGT recording')+
- '<label class="row"><input id="sync" style="width:16px;min-height:16px" type="checkbox" '+(mem?'checked':'')+'>Read stored games before live capture</label><small>Wait for memory retrieval to finish before playing. Raw data is saved first. The app never sends an erase command.</small></div>',
- button('refreshports','Refresh','refresh-cw')+button('record',mem?'Read & monitor':'Start recording','radio','primary',ports.length?'':'disabled'))
-}
-async function record(){
- liveLabels={White:val('lw'),Black:val('lb'),Event:val('event')}
- await api('record',{resume:continuing,labels:liveLabels,port:val('port'),memory:$('sync').checked})
- api('settings',{players:liveLabels}).catch(()=>{});active=true;stopEngine();close();live={active:true,status:'Opening board…'};lastHash='';lastState='';livePage();await poll()
-}
-function livePage(){
- go('live')
- header('Live board',active?'Local capture in progress':'DGT USB and Bluetooth',active?button('sync','Read memory','memory-stick')+button('stop','Stop & save','circle-stop','danger'):button('sync','Read memory','memory-stick')+button('connect','Connect board','cable','primary'))
- html('view','<div class="workspace"><div class="stage"><div id="above"></div><div id="chess" class="board"></div><div id="below"></div><div class="spread">'+ib('liveflip','repeat-2','Flip board')+'<small id="boardlabel"></small></div></div><div class="panel pad sidecard stack" style="margin-top:15px" id="livepanel"></div></div>');liveDraw()
-}
-function liveDraw(){
- if(page!=='live')return
- let l=live,rev=liveFlip!==!!l.flip,st={board:l.board||'rnbqkbnrpppppppp................................PPPPPPPPRNBQKBNR'}
- html('chess',board(st,rev,'',false));html('above',player(liveFlip,st,l.clock?.[rev?0:1],liveLabels));html('below',player(!liveFlip,st,l.clock?.[rev?1:0],liveLabels))
- html('boardlabel',l.board?(active?'Physical position':'Last observed position'):'Starting position · preview')
- let games=l.games||[]
- html('livepanel','<div class="spread"><h2>Board monitor</h2><span class="badge"><i class="dot '+(active?'live':'')+'"></i>'+esc(l.status||'Disconnected')+'</span></div>'+
- (l.error?'<p class="hint warn">'+esc(l.error)+'</p>':'')+
- (l.port?'<small style="overflow-wrap:anywhere">'+esc(l.port)+(l.serial?' · #'+esc(l.serial):'')+(l.version?' · v'+esc(l.version):'')+(l.battery!=null?' · '+l.battery+'%':'')+'</small>':'')+
- (active?'<div class="hint '+(l.mismatch?'warn':'')+'">'+esc(l.notice||'Set all pieces in the starting position.')+(l.mismatch?'<br>Restore the last valid position or finish the move. Raw changes are still being recorded.':'')+'</div><div class="spread"><b>'+Number(l.total||0)+(l.total===1?' half-move':' half-moves')+'</b><small>'+games.length+(games.length===1?' game':' games')+' this session</small></div>'+button('swaplive','Swap players for next game','arrow-up-down','slim'):'<p>Connect the board, then set up all 32 pieces. Each new starting position begins a separate game. Return a piece to its previous square to take back a move.</p>')+
- (l.memory?'<div class="hint">Memory · '+esc(l.memory)+'</div>':'')+
- (games.length?'<div class="tag">Session games</div><div class="row wrap">'+games.map((n,j)=>button('session','Game '+(j+1),'chess-knight','slim','data-value="'+n+'"')).join('')+'</div>':'')+
- (l.log?.length?'<div class="tag">Activity</div><div class="log">'+esc(l.log.join('\n'))+'</div>':'')+
- '<small>Place both kings in the center to record the result. Two light squares indicate White, two dark squares indicate Black, and mixed colors indicate a draw.</small>'+button('help','Recording guide','circle-question-mark','slim'))
-}
 async function poll(){
  if(polling||closed)return
  polling=true
@@ -322,9 +288,16 @@ async function poll(){
   let res=await api('status'),changed=active!==!!res.active
   live=res;if(res.active&&worker)stopEngine();if(live.labels)liveLabels=live.labels;active=!!res.active
   let id=[active,res.status,res.total,res.gid,res.memory,res.games?.length].join('/')
-  if(lastState!==id){lastState=id;await refresh();if(page==='library')drawList();if(page==='review'&&game){enginePanel();if(res.gid===game.id&&!$('modal').open)await openGame(game.id,undefined,true)}}
+  if(lastState!==id){lastState=id;await refresh();if(page==='library')drawList();drawHome();if(page==='review'&&game){enginePanel();if(res.gid===game.id&&!$('modal').open)await openGame(game.id,undefined,true)}}
   let hash=JSON.stringify(live)
-  if(changed&&page==='live')livePage()
+  if(changed&&active){
+   if(page==='home'&&!$('modal').open)livePage()
+   else if(page==='live')livePage()
+   else if(page==='review')toast('Board recording started')
+  }else if(changed&&page==='live'){
+   livePage()
+   if(!closingSession&&!$('modal').open)await sessionSaved(res)
+  }
   else if(hash!==lastHash)liveDraw()
   lastHash=hash
  }catch(e){if(!closed)toast('Connection to Relay lost. Check the recording window.')}
@@ -378,7 +351,7 @@ async function act(a,el){
    let id=await api('edit',{id:game.id,rev:game.rev,at,op:'study',moves:trial})
    close();await refresh();return openGame(id)
  }
- case 'resume':if(active)throw Error('Stop your current recording first.');return connect(false,true)
+ case 'resume':if(active)throw Error('Stop your current recording first.');return boardDialog(false,true)
  case 'addmove':return modify({op:'play',moves:[moveTry]},at+1)
  case 'editpgn':return edits()
  case 'savepgn':return modify({op:'pgn',pgn:val('rawpgn')},Infinity)
@@ -412,14 +385,18 @@ async function act(a,el){
  case 'backup':download('Relay-archive.zip',await api('backup'));close();break
  case 'quit':await api('quit');closed=true;stopEngine();close();document.body.innerHTML='<main class="empty"><h2>Relay closed</h2><p>Your library is saved. You can close this tab.</p></main>';break
  case 'live':livePage();break
- case 'connect':return connect()
- case 'sync':if(!active)return connect(true);await api('memory');toast('Requesting board memory…');break
- case 'refreshports':return connect($('sync').checked,!!continuing)
- case 'record':return record()
- case 'session':await refresh();return openGame(+v)
+ case 'connect':return boardDialog()
+ case 'sync':if(!active)return boardDialog(true);await api('memory');toast('Requesting board memory…');break
+ case 'refreshports':return boardDialog(memOnly,!!continuing,true)
+ case 'record':return startCapture()
+ case 'session':close();await refresh();return openGame(+v)
  case 'liveflip':liveFlip=!liveFlip;liveDraw();break
- case 'swaplive':await api('swaplive');toast('Player colors swapped for the next starting position');break
- case 'stop':live=await api('stop');active=live.active;await refresh();livePage();if(live.gid&&!active)return openGame(live.gid);break
+ case 'swaplive':close();await api('swaplive');toast('Player colors swapped for the next starting position');break
+ case 'stop':
+  closingSession=true
+  try{live=await api('stop');active=live.active;livePage();await sessionSaved(live)}finally{closingSession=false}
+  break
+ default:return sendAction(a,el,i,v)
  }
 }
 document.addEventListener('click',e=>{
@@ -440,9 +417,7 @@ document.addEventListener('keydown',e=>{
 async function init(){
  prefs=await api('settings');liveLabels=prefs.players||{};palette();await refresh();await poll()
  if(active)livePage()
- else if(list.some(g=>!g.trash&&g.id===prefs.last?.id)){await openGame(prefs.last.id,prefs.last.at);flipped=!!prefs.last.flipped;paint();remember()}
- else if(list.some(g=>!g.trash)){let g=list.find(g=>!g.trash);await openGame(g.id)}
- else library()
+ else home()
  setInterval(()=>{if(!closed)poll()},550)
 }
 init()

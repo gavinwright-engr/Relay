@@ -4,6 +4,7 @@ sys.dont_write_bytecode=True
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from reader import *
+from online import Studies
 import mimetypes, secrets, shutil, sqlite3, os, time, threading, webbrowser, subprocess, base64, zipfile, hashlib
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from urllib.parse import urlsplit
@@ -17,6 +18,7 @@ lock=threading.RLock()
 db=sqlite3.connect(str(HOME/'library.sqlite3'),check_same_thread=False)
 db.row_factory=sqlite3.Row
 db.executescript('''
+CREATE TABLE IF NOT EXISTS chapters(game INTEGER, account TEXT, study TEXT, body TEXT, url TEXT, PRIMARY KEY(game,account,study,body));
 CREATE TABLE IF NOT EXISTS games(id INTEGER PRIMARY KEY, pgn TEXT, original TEXT, summary TEXT, fingerprint TEXT, star INTEGER DEFAULT 0, collection TEXT DEFAULT '', trash INTEGER DEFAULT 0, stamp TEXT, rev INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS edits(id INTEGER,rev INTEGER,pgn TEXT,stamp TEXT);
 CREATE TABLE IF NOT EXISTS config(k TEXT PRIMARY KEY,v TEXT);
@@ -140,7 +142,7 @@ def ports():
         available=[]
     for p in available:
         if 'incoming-port' in p.device.lower() or 'debug-console' in p.device.lower():continue
-        out.append(dict(path=p.device,label=str(p.description or p.device),dgt='dgt' in (p.device+str(p.description)+str(p.manufacturer)).lower()))
+        out.append(dict(path=p.device,label=str(p.description or p.device),hardware=str(p.hwid or ''),dgt='dgt' in (p.device+str(p.description)+str(p.manufacturer)).lower()))
     if sys.platform=='darwin':
         for p in Path('/dev').glob('cu.*'):
             if re.search(r'usb(modem|serial)|dgt',p.name,re.I) and not any(a['path']==str(p) for a in out):out.append(dict(path=str(p),label=p.name,dgt='dgt' in p.name.lower()))
@@ -152,9 +154,16 @@ class Capture:
         self.active=False;self.gid=None;self.state={'status':'Disconnected','total':0,'board':None,'games':[]}
         self.stop=threading.Event();self.mem=threading.Event();self.worker=None
     def start(self,d):
+        with lock:
+            self._start(d)
+    def _start(self,d):
         if self.active:raise ValueError('Already recording')
         name=d['port']
-        if name not in [r['path'] for r in ports()]:raise ValueError('Refresh ports and select the DGT board.')
+        device=next((item for item in ports() if item['path']==name),None)
+        if not device:raise ValueError('Refresh ports and select the DGT board.')
+        if d.get('automatic') and (device!=watch.device or watch.blocked):raise ValueError('Board changed')
+        d['device']=device
+        if watch.device==device:watch.blocked=True
         if d.get('resume'):
             r=d['resume']
             with lock:
@@ -166,7 +175,7 @@ class Capture:
             if node.board().is_game_over():raise ValueError('Select a position before the game ended.')
             d['resume']=g
         self.stop.clear();self.mem.clear();self.gid=None
-        self.state=dict(status='Opening board…',port=name,total=0,games=[],log=[],memory='',board=None,clock=None,raw=None,notice='',battery=None)
+        self.state=dict(automatic=bool(d.get('automatic')),memoryOnly=bool(d.get('memoryOnly')),status='Opening board…',port=name,total=0,games=[],log=[],memory='',board=None,clock=None,raw=None,notice='',battery=None)
         self.labels=d.setdefault('labels',{});self.nextlabels=None;self.state['labels']=self.labels;self.active=True
         self.worker=threading.Thread(target=self.run,args=(d,),daemon=True);self.worker.start()
     def run(self,d):
@@ -184,7 +193,7 @@ class Capture:
                 pending.replace(score)
             except OSError as ex:msg('Library saved. Extra PGN copy failed. '+str(ex))
             if self.gid not in st['games']:st['games']=st['games']+[self.gid]
-            st['total']=len(list(game.mainline_moves()));st['gid']=self.gid
+            st['total']=len(list(game.mainline_moves()));st['gid']=self.gid;st['lastMove']=game.end().san() if game.variations else ''
         try:
             if sys.platform=='darwin':
                 try:awake=subprocess.Popen(['/usr/bin/caffeinate','-i','-w',str(os.getpid())])
@@ -193,11 +202,12 @@ class Capture:
                 def log(kind,**kv):file.write(json.dumps(dict(time=stamp(),kind=kind,**kv))+'\n')
                 begin=time.monotonic();last=begin;poll=0;timer=0;pending=0;prev=None;verified=False;grid=None;gap=0
                 st['status']='Checking board…'
-                if d.get('memory'):self.mem.set()
+                if d.get('memory') or st['memoryOnly']:self.mem.set()
                 while not self.stop.is_set():
                     now=time.monotonic()
                     if pending and now-pending>22:
                         pending=0;data.clear();st['memory']='Incomplete reply. Try again.';msg(st['memory'])
+                        if st['memoryOnly']:raise IOError(st['memory'])
                     if not pending and now-last>9:raise IOError('No board response. Check the connection and close other DGT software.')
                     if verified and self.mem.is_set() and not pending:
                         self.mem.clear();port.write(b'\x49');pending=now;st['memory']='Reading board memory…'
@@ -215,7 +225,9 @@ class Capture:
                                 report=ingest(list(recover(history(body))),'Board memory')
                                 st['memory']=str(len(report['added']))+' added · '+str(report['duplicates'])+' already saved';msg(st['memory'])
                                 st['imported']=report['added']
+                                st['previous']=report['existing']
                             except Exception as ex:st['memory']=str(ex);msg(str(ex))
+                            if st['memoryOnly']:self.stop.set()
                             continue
                         if tag==0x8d:
                             clock=decodeclock(body)
@@ -226,7 +238,9 @@ class Capture:
                             grid=bytearray(body);last=time.monotonic()
                             if not verified:
                                 verified=True;msg('Board recognized');port.write(bytes([0x4d,0x45,0x4c]))
-                                st['status']='Recording'
+                                if d.get('remember') and not st['memoryOnly']:
+                                    watch.save(d['device'])
+                                st['status']='Reading memory' if st['memoryOnly'] else 'Recording'
                         elif tag==0x8e and len(body)==2 and grid is not None and body[0]<64:
                             grid[body[0]]=body[1]
                         else:
@@ -236,6 +250,7 @@ class Capture:
                         current=''.join(PIECES[v] if v<len(PIECES) else '?' for v in grid)
                         if current!=prev:
                             prev=current;at=stamp();log('position',placement=fen(current));st['board']=current
+                            if st['memoryOnly']:continue
                             if resume is not None:
                                 board=resume.end().board()
                                 target=position(board)
@@ -252,7 +267,7 @@ class Capture:
                                 continue
                             for game,why in f.ingest(current,at,st.get('clock')):
                                 if why=='close':
-                                    update(game);self.gid=None;st['gid']=None;st['total']=0;msg('New setup')
+                                    update(game);self.gid=None;st['gid']=None;st['total']=0;st['lastMove']='';msg('New setup')
                                     if self.nextlabels is not None:f.labels=self.nextlabels;self.labels=f.labels;self.nextlabels=None;st['labels']=self.labels
                                 else:
                                     update(game)
@@ -262,7 +277,7 @@ class Capture:
                             st['mismatch']=False;gap=time.monotonic() if f.pending else 0
                         elif gap and time.monotonic()-gap>2.5 and not st['mismatch']:
                             st['mismatch']=True;msg('Unmatched placement · check the pieces')
-                log('end');st['status']='Saved' if verified else 'Stopped'
+                log('end');st['status']=('Memory read' if st['memoryOnly'] and 'imported' in st else 'Stopped' if st['memoryOnly'] else 'Saved' if verified else 'Stopped')
         except Exception as ex:st['status']='Disconnected';st['error']=str(ex);msg(str(ex))
         finally:
             try:
@@ -271,6 +286,36 @@ class Capture:
                 self.active=False
                 if awake and awake.poll() is None:awake.terminate()
 capture=Capture()
+
+class AutoRecord:
+    """Only reopen an explicitly selected and verified device, once per attachment."""
+    def __init__(self):
+        row=db.execute("SELECT v FROM config WHERE k='autoDevice'").fetchone()
+        self.device=json.loads(row[0]) if row else None
+        self.blocked=False
+        self.exit=threading.Event()
+
+    def save(self,device):
+        with lock,db:
+            self.device=device
+            self.blocked=bool(device)
+            db.execute("INSERT OR REPLACE INTO config VALUES ('autoDevice',?)",(json.dumps(device),))
+
+    def tick(self):
+        device=self.device
+        if not device or capture.active:return
+        if device not in ports():
+            self.blocked=False
+        elif not self.blocked:
+            capture.start(dict(port=device['path'],automatic=True,labels={}))
+
+    def run(self):
+        while not self.exit.is_set():
+            try:self.tick()
+            except Exception:pass
+            self.exit.wait(1.5)
+
+watch=AutoRecord()
 
 def importing(name,blob):
     ext=Path(name).suffix.lower()
@@ -306,12 +351,78 @@ def exportzip():
         for path in RAW.iterdir():
             if path.is_file() and not path.is_symlink() and path.suffix!='.zip':z.write(path,'Originals/'+path.name)
     return data.getvalue()
+studies = Studies()
+
+def shared_score(row, names):
+    """Rebuild only the played line. Preserve the starting position and rules."""
+    source = next(readpgn(row['pgn']))
+    if not source.variations:
+        raise ValueError('Record at least one move before exporting.')
+    safe = chess.pgn.Game.from_board(source.end().board())
+    h = safe.headers
+    h['Result'] = source.headers['Result']
+    h['Event'] = 'Over the board'
+    for side in ('White', 'Black'):
+        value = source.headers.get(side, '?') if names else '?'
+        h[side] = re.sub(r'["\\\x00-\x1f]', '', value).strip()[:100] if value != '?' else side
+    return pgn(safe)
+
+def review_api(k, d):
+    if k == 'li-start':
+        return dict(url=studies.start(httpd.address))
+    if k == 'li-status':
+        return studies.status()
+    if k == 'li-disconnect':
+        studies.disconnect()
+        return studies.status()
+    if k == 'li-refresh':
+        return studies.refresh()
+    if k == 'li-create':
+        with studies.guard:
+            if not studies.username or studies.username != d.get('user'):
+                raise ValueError('Check the connected account.')
+            sid = studies.create(d['name'])
+            return dict(studies.status(), created=sid)
+    with lock:
+        row = get(d['id'])
+        if row['trash'] or row['rev'] != d['rev']:
+            raise ValueError('Reopen this game to use the latest score.')
+        if capture.active and capture.gid == row['id']:
+            raise ValueError('Stop recording this game first.')
+        if k == 'share':
+            return dict(anonymous=shared_score(row,False), named=shared_score(row,True))
+    if k != 'li-upload':
+        raise ValueError('Unknown operation')
+    text = shared_score(row, d.get('names') is True)
+    if text != d.get('preview'):
+        raise ValueError('Preview changed. Reopen the game before sending.')
+    with studies.guard:
+        sid = d['study']
+        if not studies.username or d.get('user') != studies.username or sid not in studies.studies:
+            raise ValueError('Check your account and choose a study.')
+        bodyhash = hashlib.sha256(text.encode()).hexdigest()
+        key = (row['id'], studies.username, sid, bodyhash)
+        with lock:
+            previous = db.execute('SELECT url FROM chapters WHERE game=? AND account=? AND study=? AND body=?', key).fetchone()
+            if previous:
+                return dict(url=previous[0], existing=True)
+        board = next(readpgn(text))
+        label = board.headers['White'] + ' vs ' + board.headers['Black'] + ' · ' + board.headers['Result']
+        link = studies.upload(sid, text, label, board.board().chess960)
+        with lock,db:
+            db.execute('INSERT INTO chapters VALUES (?,?,?,?,?)', (*key,link))
+        return dict(url=link, existing=False)
+
 def api(k,d):
+    if k=='share' or k.startswith('li-'):return review_api(k,d)
     if k=='swaplive':
         if not capture.active:raise ValueError('Connect a board first')
         r=dict(capture.nextlabels or capture.labels)
         r['White'],r['Black']=r.get('Black',''),r.get('White','')
         capture.nextlabels=r;return {}
+    if k=='forget':
+        watch.save(None)
+        return {}
     if k=='ports':return ports()
     if k=='record':capture.start(d);return {'ok':True}
     if k=='status':return dict(capture.state,active=capture.active)
@@ -332,7 +443,7 @@ def api(k,d):
         if k=='library':return listing()
         if k=='settings':
             with db:
-                for key in ('speed','depth','colors','last','players'):
+                for key in ('speed','depth','colors','last','players','target','bookmarks','study'):
                     if key in d:db.execute('insert or replace into config values(?,?)',(key,json.dumps(d[key])))
             return {k:json.loads(v) for k,v in db.execute("select k,v from config where k!='firstRun'")}
         if k=='files':
@@ -374,6 +485,15 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.valid():return self.send_error(403)
         path=urlsplit(self.path).path[1:] or 'index.html'
+        if path=='lichess/callback':
+            try:
+                studies.finish(urlsplit(self.path).query)
+                message='Connected to Lichess. Return to Relay to choose a study. No game has been sent.'
+            except ValueError as ex:
+                message=str(ex)
+            import html
+            page='<!doctype html><meta charset="utf-8"><title>Relay</title><body style="margin:12%;font:18px/1.6 system-ui;background:#f7f7f3;color:#16392f"><h1>Relay</h1><p>'+html.escape(message)+'</p><p>You can close this tab.</p></body>'
+            return self.sendbody(page.encode(),'text/html; charset=utf-8')
         if '/' in path or '\\' in path or path.startswith('.') or not (ROOT/'web'/path).is_file():return self.send_error(404)
         raw=(ROOT/'web'/path).read_bytes()
         if path=='index.html':raw=raw.replace(b'PLACEHOLDER_TOKEN',TOKEN.encode())
@@ -394,10 +514,12 @@ def serve():
     httpd.address='127.0.0.1:'+str(httpd.server_port)
     url='http://'+httpd.address
     print('Relay is running at '+url+'\nKeep this window open while recording. Press Control-C to quit.',flush=True)
+    threading.Thread(target=watch.run,daemon=True).start()
     if '--headless' not in sys.argv:webbrowser.open(url)
     try:httpd.serve_forever()
     except KeyboardInterrupt:pass
     finally:
+        watch.exit.set()
         capture.stop.set()
         if capture.worker:capture.worker.join(5)
         httpd.server_close()

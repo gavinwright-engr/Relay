@@ -49,3 +49,70 @@ body.focus aside,body.focus #top,body.focus .review{display:none}body.focus main
 button.sq:disabled{opacity:1;cursor:default}
 
 #trialboard{width:min(100%,47dvh);margin:auto}#trialpromote:empty{display:none}.foot{flex-wrap:wrap}
+body:is([data-page=home],[data-page=live],[data-page=review]) aside{display:none}
+body:is([data-page=home],[data-page=live],[data-page=review]) main{margin:0}
+body:is([data-page=home],[data-page=live]) #top{max-width:945px;margin:auto;padding:0 20px;height:82px;border:0}
+body:is([data-page=home],[data-page=live]) #view{max-width:945px;padding:10px 20px 55px}
+body[data-page=live] #view{padding-top:0}
+.wordmark{font:600 29px News;letter-spacing:-1.2px;padding-top:3px}
+.wordmark img{margin-top:-5px}
+.brand[data-act]{cursor:pointer}
+#dock{position:relative;isolation:isolate;overflow:hidden;background:#153c32;border-radius:19px;color:#fff;padding:32px 38px}
+.docktext{position:relative;max-width:64%;z-index:1}
+.docktext p{margin:9px 0 22px;line-height:1.5;color:#d2e1d9}
+.docktext .btn{background:#ffffff0b;color:white;border-color:#ffffff36}
+.docktext .btn:hover{background:#ffffff1c}
+.docktext .primary{background:var(--accent);color:#153c32;border:0}
+.docktext .primary:hover{background:#d2efb1}
+.dockart{position:absolute;right:-14px;top:-18px;bottom:-18px;width:39%;background:conic-gradient(from 90deg,#ffffff0f 25%,#0000 0 50%,#ffffff0f 0 75%,#0000 0) 0 0/132px 132px;display:grid;place-items:center;mask-image:linear-gradient(90deg,transparent,#000 38%)}
+.dockart img{width:164px;filter:drop-shadow(3px 10px 5px #081f1860);transform:translateX(5px)}
+.sectionhead{margin:32px 0 13px}
+.savedrow{padding:16px 21px;display:flex;gap:18px;align-items:center}
+.savedrow+.savedrow{border-top:1px solid var(--line)}
+.savedname{display:grid;text-align:left;gap:4px;flex:1;min-width:0}
+.savedname strong{font-weight:590;text-overflow:ellipsis;overflow:hidden}
+.savedrow:hover{background:#f9faf6}
+.savedrow .btn,.sectionhead .btn{box-shadow:none}
+.zerostate{display:grid;justify-items:center;padding:35px 12px;gap:10px}
+.stream{max-width:min(100%,max(420px,calc(100dvh - 343px)),740px);margin:auto}
+#monitor{margin-bottom:4px}
+#monitor .dot{margin:0}
+#feedback .hint{margin:4px 0 8px;min-height:46px}
+#feedback b{white-space:nowrap}
+.retrieval{padding:6px 0}
+.livefoot small{overflow-wrap:anywhere}
+.segments{display:grid;grid-template-columns:1fr 1fr;background:#ebeee9;border-radius:10px;padding:4px;gap:3px}
+.segments button{border-radius:7px;color:var(--mut);font-size:14px;min-height:36px}
+.segments [aria-pressed=true]{background:white;color:var(--green);box-shadow:0 1px 4px #26382b20;font-weight:620}
+#sendbox small{display:block;margin-top:3px}
+#sendbox .hint button{display:inline-flex;margin-left:6px}
+#sendbox .shareopts{display:flex;justify-content:space-between;flex-wrap:wrap;gap:9px}
+#sendbox .shareopts details[open]{flex:1 0 100%}
+#publicpgn{font:12px/1.6 monospace;margin-top:9px}
+#sent:empty{display:none}
+#sendbox .btn.primary{min-height:44px}
+dialog a.btn{font-weight:550;color:var(--green);text-decoration:none}
+dialog summary{font-size:13px;font-weight:550;color:var(--green);cursor:pointer}
+.inset{margin-top:13px}
+.checkrow{display:flex;align-items:center;gap:7px}
+.checkrow input{width:16px;height:16px;min-height:0;accent-color:var(--green);margin:0}
+.batch{margin-right:auto;gap:2px}
+.batch .icon{width:27px}
+@media(max-width:600px){
+ #dock{padding:26px 20px}
+ .dockart{opacity:.4}
+ .dockart img{width:100%}
+ .docktext{max-width:100%}
+ .docktext p{width:85%;font-size:13px}
+ .savedrow{gap:8px;padding:14px 10px}
+ .savedrow .btn svg{display:none}
+ .savedname small{font-size:11px}
+ .savedrow .badge{padding:4px 6px}
+ body:is([data-page=home],[data-page=live]) #top{height:68px;padding:0 13px}
+ body:is([data-page=home],[data-page=live]) #view{padding-inline:12px}
+ body[data-page=live] #top .btn{width:auto;padding:0 10px}
+ body[data-page=live] #top .btn.danger span{display:inline}
+ .stream{max-width:100%}
+ .batch{width:100%;justify-content:center}
+ .desk .btn{font-size:12px}
+}

@@ -1,19 +1,19 @@
 # <img src="web/mark.svg" width="33" alt=""> Relay
 
-Record games on a DGT e-Board, recover games from its memory, and review them with Stockfish on your Mac. The board can stay unplugged while you review.
+Play on your DGT e-Board. Relay saves the score on your Mac and gets it ready for Chess.com Game Review or a Lichess study.
 
-[Get started](#get-started) · [Record](#record-a-session) · [Recover](#recover-stored-games) · [Review](#review-a-game) · [Back up](#keep-your-games)
+[Download for Mac](https://github.com/gavinwright-engr/Relay/archive/refs/heads/main.zip) · [Get started](#get-started) · [Record](#record-a-session) · [Review online](#review-online) · [Recovery](#recover-stored-games)
 
-![Relay reviewing the Opera Game after White castles long, with a synchronized move list and Stockfish graph](docs/images/review.png)
+![Relay home with Record live, Read memory and recent games](docs/images/home.png)
 
 **Early release · One board · macOS**  
-The recorder has been exercised with saved DGT data and a simulated serial connection. USB and paired Bluetooth still need end-to-end testing on physical hardware. Try a short game before relying on Relay for a full session.
+Tested with saved DGT recordings, an emulated serial board and simulated online responses. Real-board USB and Bluetooth verification and live account testing are still needed. Try a short game before relying on Relay for an important session.
 
 ## Get started
 
 1. Download the repository with **Code → Download ZIP** and extract it. Keep the folder together.
 2. Open **Start Relay.command** on a Mac with Python 3.9 or newer. Keep Terminal open while you use Relay. Your default browser opens a local page.
-3. Select **New recording** to connect a board, **Import** to open a PGN, or **All games → New game** to enter moves by hand.
+3. Choose **Record live** before a game or **Read memory** after playing away from the computer. You can also drag a PGN onto Relay.
 
 Relay is distributed as source. There is no signed installer. To start from Terminal in the extracted directory, run
 
@@ -21,28 +21,50 @@ Relay is distributed as source. There is no signed installer. To start from Term
 python3 -I -B relay.py
 ```
 
-The Python libraries, fonts, chess pieces and single-threaded Stockfish engine are bundled. There is no package install or account setup. Use a recent browser with WebAssembly support. To quit, choose **Settings → Quit Relay** or press Control-C in Terminal. Closing a tab leaves recording running.
+The Python libraries, fonts, chess pieces and single-threaded Stockfish engine are bundled. No package installation or sign-in is needed for offline use. Use a recent browser with WebAssembly support. To quit, choose **Settings → Quit Relay** or press Control-C in Terminal. Closing a tab leaves recording running.
 
 ## Record a session
 
-Close LiveChess and other programs using the board. Connect a USB data cable or pair a Bluetooth Classic board in macOS. Select the board's serial port. A BLE-only connection without a serial port will not work.
+Close LiveChess and any other recorder. Connect the board by USB data cable or pair it with macOS over Bluetooth Classic. In **Record live**, choose its serial port and start recording. A BLE-only connection without a serial port will not work.
 
-![Live board with clocks, twelve recorded half-moves, a memory download and the activity log from a simulated serial board](docs/images/capture.png)
+Leave **Record automatically** checked to remember that port after Relay verifies the board. While Relay is running, the next detected reconnection opens the live view and starts recording. Explicitly stopping keeps the board idle until you reconnect or start manually. You can forget the port in Settings. If macOS keeps a paired Bluetooth port visible while the board is off, use **Record live** to reconnect manually.
+
+![Live board with clocks, automatic local saving, the latest move and a Stop and save button](docs/images/capture.png)
 
 *The live recording screenshots use a simulated DGT serial port. The other examples use the Opera Game and sample club positions.*
 
 - **Start** with all pieces in the initial position. Relay detects rotation and standard or Chess960 setups. Check the first move in the activity log. Castle king first.
 - **Finish** with checkmate or place the kings on the four central squares. Two light squares mean White won, two dark squares mean Black won, and mixed colors indicate a draw. You can enter the result afterward.
-- **Play again** by resetting the pieces. Select **Swap players for next game** before the reset if you switch sides.
+- **Play again** by resetting the pieces. Open **••• → Swap players for next game** before the reset if you switch sides.
 - **Stop & save** ends the session. Relay keeps a running PGN copy and a log of changed positions on disk. The app requests that macOS stay awake during recording. Keep the lid open.
+
+## Review online
+
+**Stop & save** brings up the saved game. For an older recording, use **Review** on the home screen. Edit the players and result if needed. Session arrows let you step through several games. **Edit → Reverse previous pair** switches sides for a rematch.
+
+| Chess.com | Lichess |
+| --- | --- |
+| ![Copy PGN and open Chess.com from a saved score](docs/images/finish.png) | ![Connect Lichess to choose a study](docs/images/lichess.png) |
+
+### Chess.com
+
+Choose **Copy PGN & open Chess.com**. In [Analysis](https://www.chess.com/analysis), paste the score, select **Load**, then **Save** and choose a [Game Collection](https://support.chess.com/en/articles/13557248-how-do-i-use-game-collections). Select **Game Review** on Chess.com. For a repeat destination, remember its collection link in Relay. Open that shortcut and choose **Add Games** to paste into that collection. The final save happens on Chess.com. Its [public API](https://support.chess.com/en/articles/9650547-what-is-the-pubapi-and-how-do-i-use-it) is read-only.
+
+### Lichess
+
+Select **Connect Lichess** and approve study read and write access. Choose a study you own or create a private one. **Save chapter & open study** imports a game and opens the returned chapter for analysis. A newly created study also contains the initial empty chapter Lichess provides. Relay remembers confirmed exports locally to avoid duplicating a chapter on a repeat click. If you change the exported score, saving again makes a new chapter. The sign-in token lives in memory until you disconnect or quit. Manage grants at [Lichess](https://lichess.org/account/oauth/app).
+
+### Before sharing
+
+Online review includes the played line, result and any required starting position. Player names are off by default. Comments, clocks, ratings, dates, event names and variations stay local. Check **Preview PGN** and the destination's visibility. Existing studies and collections can be public. [Lichess imports outside studies](https://lichess.org/paste) are public. **Export PGN** in the score editor produces a full local file that can include private notes.
 
 ## Recover stored games
 
-Select **Live board → Read memory** or check **Read stored games before live capture**. Wait for the import count before playing. Relay saves the raw reply first and sends no memory erase command.
+If you played on a powered board away from Relay, connect it afterward and select **Read memory**. Relay saves the raw reply, imports the scores and disconnects. During live monitoring the same button reads stored games without ending the session. Wait for retrieval before playing. Relay sends no erase command.
 
-| Read from a board | Import an existing file |
+| Connect for live play | Import an existing file |
 | --- | --- |
-| ![Connection dialog with board memory enabled](docs/images/connect.png) | ![Import dialog with a file picker and a PGN text field](docs/images/import.png) |
+| ![Connection dialog with automatic recording enabled](docs/images/connect.png) | ![Import dialog with a file picker and a PGN text field](docs/images/import.png) |
 
 Already have a recording? Drop a UTF-8 PGN, DGT memory dump (`.bin`), Relay position log (`.jsonl`), LiveChess recorded game (`-pcr.json`), or a ZIP containing PGNs or LiveChess records into the window. Keep each file under 24 MB.
 
@@ -50,9 +72,13 @@ Already have a recording? Drop a UTF-8 PGN, DGT memory dump (`.bin`), Relay posi
 
 **If the cable comes out**, open the last verified position and choose **••• → Continue on board**. Match the physical pieces to the diagram. Relay waits for a match before continuing in a separate recording. The original score and its notes remain available.
 
-## Review a game
+## Optional local tools
 
-Search by player, date, event or opening moves. Filter by result, make collections, mark favorites and export selected games together as PGN.
+Click a recording title or choose **Open score** for a local board, editing and Stockfish analysis.
+
+![Review of the Opera Game after White castles long](docs/images/review.png)
+
+In **All games**, search by player, date, event or opening moves. Filter by result, make collections, mark favorites and export selected games together as PGN.
 
 ![Game library showing collections, favorites, result filters and a flagged score](docs/images/library.png)
 
@@ -92,7 +118,7 @@ Relay listens on the local loopback address. It stores your library under `~/Lib
 
 Relay is for one player or a pair sharing one board. It has no tournament pairings, multi-board bus, public broadcast, remote clock control or online play. Clock readings are samples from the connected device. Verify timing manually if it matters.
 
-Run the offline tests from the repository root with `python3 -B -m unittest discover -s tests -v`. They use an isolated temporary library.
+Run the offline tests from the repository root with `python3 -B -m unittest discover -s tests -v`. They use a temporary library and offline fixtures for Lichess. The tests never publish games.
 
 For a hardware report, include the board model, firmware if known, connection type, macOS version, and the shortest move sequence that reproduces the issue. Avoid attaching private game libraries, raw logs or device identifiers.
 
