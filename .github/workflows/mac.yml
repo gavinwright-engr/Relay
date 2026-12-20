@@ -1,0 +1,36 @@
+name: Mac desktop
+on:
+  push:
+    branches: [main]
+    paths: ['mac/**', 'web/**', '*.py', '.github/workflows/mac.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: macos-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and open an empty library
+        run: |
+          python3 -B - <<'PY'
+          from mac import install
+          import tempfile, subprocess
+          from pathlib import Path
+          with tempfile.TemporaryDirectory() as tmp:
+              app = Path(tmp) / 'Relay.app'
+              install.build(app)
+              install.SUPPORT.mkdir(parents=True, exist_ok=True)
+              try:
+                  install.launch(app)
+                  print('Relay window ready')
+              finally:
+                  subprocess.run(['pkill', '-x', 'Relay'], check=False)
+                  log = install.SUPPORT/'desktop.log'
+                  if log.exists():
+                      print(log.read_text()[-1500:])
+          PY
+      - name: Run offline tests
+        run: python3 -B -m unittest discover -s tests -v

@@ -25,8 +25,22 @@ function fail(e){console.error(e);let s=e.message||String(e);if($('modal').open&
 window.addEventListener('unhandledrejection',e=>fail(e.reason));
 function close(){if($('modal').open)$('modal').close()}
 function modal(t,s,footer='',wide=false){pause();let d=$('modal');d.className=wide?'wide':'';d.innerHTML='<div class="spread dialoghead"><h2>'+esc(t)+'</h2>'+ib('close','x','Close')+'</div>'+s+'<div id="err" class="err" role="alert"></div>'+(footer?'<div class="foot">'+footer+'</div>':'');if(!d.open)d.showModal()}
-function download(name,body){let a=document.createElement('a');a.href=URL.createObjectURL(body instanceof Blob?body:new Blob([body],{type:'text/plain;charset=utf-8'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
-async function copy(t){try{await navigator.clipboard.writeText(t);toast('Copied to clipboard')}catch{modal('Copy text','<textarea readonly rows="12">'+esc(t)+'</textarea>')}}
+const desktop=window.webkit?.messageHandlers?.relay
+function writeClipboard(text){
+ if(!desktop)return navigator.clipboard?.writeText(text)
+ desktop.postMessage({action:'copy',text})
+ return Promise.resolve()
+}
+function download(name,body){
+ if(desktop){
+  const reader=new FileReader()
+  reader.onload=()=>desktop.postMessage({action:'save',name,data:reader.result.split(',')[1]})
+  reader.onerror=()=>toast('Could not prepare the file')
+  reader.readAsDataURL(body instanceof Blob?body:new Blob([body]))
+  return
+ }
+ let a=document.createElement('a');a.href=URL.createObjectURL(body instanceof Blob?body:new Blob([body],{type:'text/plain;charset=utf-8'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+async function copy(t){try{let copied=writeClipboard(t);if(!copied)throw Error();await copied;toast('Copied to clipboard')}catch{modal('Copy text','<textarea readonly rows="12">'+esc(t)+'</textarea>')}}
 function nav(a,k,title,n,yes){return '<button class="nav '+(yes?'active':'')+'" data-act="'+a+'">'+ico(k)+'<span class="clip">'+esc(title)+'</span>'+(n!=null?'<small>'+n+'</small>':'')+'</button>'}
 function folders(){return [...new Set(list.filter(r=>!r.trash).map(r=>r.collection).filter(Boolean))]}
 function sidebar(){
@@ -383,7 +397,7 @@ async function act(a,el){
  case 'apply':prefs=await api('settings',{speed:val('speed'),depth:val('depth'),colors:val('colors')});palette();close();break
  case 'files':{let r=await api('files');if(r.path)modal('Library folder','<p>'+esc(r.path)+'</p>');break}
  case 'backup':download('Relay-archive.zip',await api('backup'));close();break
- case 'quit':await api('quit');closed=true;stopEngine();close();document.body.innerHTML='<main class="empty"><h2>Relay closed</h2><p>Your library is saved. You can close this tab.</p></main>';break
+ case 'quit':await api('quit');closed=true;stopEngine();close();if(!desktop)document.body.innerHTML='<main class="empty"><h2>Relay closed</h2><p>Your library is saved. You can close this tab.</p></main>';break
  case 'live':livePage();break
  case 'connect':return boardDialog()
  case 'sync':if(!active)return boardDialog(true);await api('memory');toast('Requesting board memory…');break
@@ -418,6 +432,7 @@ async function init(){
  prefs=await api('settings');liveLabels=prefs.players||{};palette();await refresh();await poll()
  if(active)livePage()
  else home()
+ desktop?.postMessage({action:'ready'})
  setInterval(()=>{if(!closed)poll()},550)
 }
 init()

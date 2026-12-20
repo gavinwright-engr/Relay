@@ -5,7 +5,7 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from reader import *
 from online import Studies
-import mimetypes, secrets, shutil, sqlite3, os, time, threading, webbrowser, subprocess, base64, zipfile, hashlib
+import mimetypes, secrets, shutil, sqlite3, os, time, threading, subprocess, base64, zipfile, hashlib
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from urllib.parse import urlsplit
 from contextlib import closing
@@ -513,9 +513,23 @@ def serve():
     httpd=ThreadingHTTPServer(('127.0.0.1',0),Handler)
     httpd.address='127.0.0.1:'+str(httpd.server_port)
     url='http://'+httpd.address
-    print('Relay is running at '+url+'\nKeep this window open while recording. Press Control-C to quit.',flush=True)
-    threading.Thread(target=watch.run,daemon=True).start()
-    if '--headless' not in sys.argv:webbrowser.open(url)
+    if '--desktop' in sys.argv:
+        import fcntl
+        instance=(HOME/'desktop.lock').open('a')
+        fcntl.flock(instance,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        def lifecycle():
+            # Wait for the window to load before connecting to a board.
+            try:
+                if os.read(0,1)==b'R':
+                    threading.Thread(target=watch.run,daemon=True).start()
+                    os.read(0,1)
+            finally:
+                httpd.shutdown()
+        threading.Thread(target=lifecycle,daemon=True).start()
+        print(url,flush=True)
+    else:
+        print('Relay is running at '+url+'\nPress Control-C to quit.',flush=True)
+        threading.Thread(target=watch.run,daemon=True).start()
     try:httpd.serve_forever()
     except KeyboardInterrupt:pass
     finally:

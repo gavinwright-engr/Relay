@@ -142,10 +142,14 @@ function chessGuide(){
  const direct=dest!==onlineGuide
  html('chessguide','<div class="stack"><div class="hint">'+(direct?'Choose <b>Add Games</b> in the collection, then paste the PGN and load it.':'Paste the PGN and click <b>Load</b>. Click <b>Save</b> and choose your collection.')+' Select <b>Game Review</b> on Chess.com.</div>'+button('handoff','Copy PGN & open Chess.com','arrow-up-right','primary')+(direct?button('forgetlink','Forget shortcut','','slim'):'')+'</div>')
 }
+function reviewWindow(){
+ if(!desktop)return window.open('about:blank','_blank')
+ return {location:{replace(url){desktop.postMessage({action:'open',url})}},close(){}}
+}
 async function copyOpen(url){
- const promise=navigator.clipboard?.writeText(outPGN())
+ const promise=writeClipboard(outPGN())
  if(promise){
-  const win=window.open('about:blank','_blank')
+  const win=reviewWindow()
   if(win)win.opener=null
   try{
    await promise
@@ -230,7 +234,7 @@ async function sendAction(a,el,i,v){
  }
  case 'publicPaste':return copyOpen('https://lichess.org/paste')
  case 'login':{
-  let win=window.open('about:blank','_blank');if(win)win.opener=null
+  let win=reviewWindow();if(win)win.opener=null
   try{
    const {url}=await api('li-start')
    if(win)win.location.replace(url)
@@ -246,7 +250,7 @@ async function sendAction(a,el,i,v){
   try{li=await api('li-create',{user:li.user,name:val('studyname')});lastStudy=li.created;studyGuide()}finally{el.disabled=false}
   return
  case 'sendStudy':{
-  let win=window.open('about:blank','_blank');if(win)win.opener=null
+  let win=reviewWindow();if(win)win.opener=null
   el.disabled=true
   const sid=val('study'), id=recording.id
   html('sent','<small>Saving a chapter…</small>');html('err','')

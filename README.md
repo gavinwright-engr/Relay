@@ -11,17 +11,15 @@ Tested with saved DGT recordings, an emulated serial board and simulated online 
 
 ## Get started
 
-1. Download the repository with **Code → Download ZIP** and extract it. Keep the folder together.
-2. Open **Start Relay.command** on a Mac with Python 3.9 or newer. Keep Terminal open while you use Relay. Your default browser opens a local page.
-3. Choose **Record live** before a game or **Read memory** after playing away from the computer. You can also drag a PGN onto Relay.
+1. Download the ZIP and extract it. Double-click **Install Relay.command**.
+2. Choose **Install** for `/Applications/Relay.app` or **Just Me** for `~/Applications/Relay.app`. The installer builds Relay, opens it and shows the installed app in Finder.
+3. Launch **Relay** directly from Applications from now on. Choose **Record live** before playing or **Read memory** afterward. You can also drag a PGN into the window.
 
-Relay is distributed as source. There is no signed installer. To start from Terminal in the extracted directory, run
+Relay runs in a Mac window with its own Dock icon. The recorder runs locally and quits with the app. Choose **Stop & save** before quitting. Only an explicit online review or sign-in opens your web browser.
 
-```sh
-python3 -I -B relay.py
-```
+The source installer uses Terminal once and requires macOS 13 or later, Apple’s Command Line Tools and Python 3.9 or newer. It builds and signs the app locally. This distribution is not notarized. If Finder blocks the script, review the source before deciding whether to use **System Settings → Privacy & Security → Open Anyway**. The existing Relay library stays in place during upgrades.
 
-The Python libraries, fonts, chess pieces and single-threaded Stockfish engine are bundled. No package installation or sign-in is needed for offline use. Use a recent browser with WebAssembly support. To quit, choose **Settings → Quit Relay** or press Control-C in Terminal. Closing a tab leaves recording running.
+The Python libraries, fonts, chess pieces and single-threaded Stockfish engine are bundled. Offline recording requires no account.
 
 ## Record a session
 
