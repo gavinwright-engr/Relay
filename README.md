@@ -44,6 +44,12 @@ Leave **Record automatically** checked to remember that port after Relay verifie
 - **Play again** by resetting the pieces. Open **••• → Swap players for next game** before the reset if you switch sides.
 - **Stop & save** ends the session. Relay keeps a running PGN copy and a log of changed positions on disk. The app requests that macOS stay awake during recording. Keep the lid open.
 
+### Export individual games and start live view
+
+With Relay installed, run `/usr/bin/python3 -I -B mac/live.py` from the repository root on your Mac. This opens the installed app, reuses a running recording or starts a new one, and remembers the selected board after it responds. Select your DGT if prompted. From Home the live view opens when recording starts. If already recording, choose **View live board**. Wait for the half-move count to advance.
+
+Each run makes a separate folder in `~/Library/Application Support/Wrightec Relay/Individual games/` with one PGN for each nonempty game outside Trash. These private snapshots include any saved names and notes. New moves continue to save in **Recorded games**. Reset to the full starting position between games. This command never stops an ongoing recording or clears the board.
+
 ## Review online
 
 **Stop & save** brings up the saved game. For an older recording, use **Review** on the home screen. Edit the players and result if needed. Session arrows let you step through several games. **Edit → Reverse previous pair** switches sides for a rematch.

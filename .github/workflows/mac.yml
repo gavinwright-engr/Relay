@@ -16,7 +16,7 @@ jobs:
       - name: Build and open an empty library
         run: |
           python3 -B - <<'PY'
-          from mac import install
+          from mac import install, live
           import tempfile, subprocess
           from pathlib import Path
           with tempfile.TemporaryDirectory() as tmp:
@@ -25,7 +25,9 @@ jobs:
               install.SUPPORT.mkdir(parents=True, exist_ok=True)
               try:
                   install.launch(app)
-                  print('Relay window ready')
+                  api = live.connect(app)
+                  assert api('status')['active'] is False
+                  print('Relay window and local recorder ready')
               finally:
                   subprocess.run(['pkill', '-x', 'Relay'], check=False)
                   log = install.SUPPORT/'desktop.log'
