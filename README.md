@@ -21,6 +21,12 @@ The source installer uses Terminal once and requires macOS 13 or later, Apple’
 
 The Python libraries, fonts, chess pieces and single-threaded Stockfish engine are bundled. Offline recording requires no account.
 
+### Update and recover games on macOS
+
+After play, keep the board powered and connect it by USB. From a trusted checkout of this repository, run `/usr/bin/python3 -I -B mac/update.py` in Terminal. This builds Relay locally without changing Gatekeeper settings. The updater asks before stopping a running desktop copy. If prompted, select only your DGT serial port.
+
+The updater backs up your existing database before it reads the board. It checks the recovered PGN against the saved moves, then installs Relay in its existing location. Recovery folders are private to your Mac under `~/Library/Application Support/Wrightec Relay/`. The PGN may include player names and annotations. A successful installation alone does not establish that the board replied. Check the import count and final move. If recovery failed, leave the board powered and retry **Read memory**. No games are erased from the board.
+
 ## Record a session
 
 Check the Relay window title while playing. **Recording** shows the saved half-move count. Check that it advances after a move. **Reading memory** is a one-time download. When every recovered score already exists, Relay says **Already up to date** and leaves those games in the library.

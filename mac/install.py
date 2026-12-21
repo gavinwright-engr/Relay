@@ -40,7 +40,7 @@ def build(app):
                         ignore=shutil.ignore_patterns('*.pyc', '__pycache__', '.DS_Store', '._*'))
     shutil.copyfile(MAC / 'Relay.icns', runtime.parent / 'Relay.icns')
     info = dict(CFBundleName='Relay', CFBundleDisplayName='Relay', CFBundleIdentifier=ID,
-                CFBundleVersion='4', CFBundleShortVersionString='0.4', CFBundlePackageType='APPL',
+                CFBundleVersion='5', CFBundleShortVersionString='0.4.1', CFBundlePackageType='APPL',
                 CFBundleExecutable='Relay', CFBundleIconFile='Relay.icns', RelayPython=sys.executable,
                 LSMinimumSystemVersion='13.0', NSPrincipalClass='NSApplication',
                 NSHighResolutionCapable=True, NSAppTransportSecurity=dict(NSAllowsLocalNetworking=True),
