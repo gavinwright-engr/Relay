@@ -23,6 +23,8 @@ The Python libraries, fonts, chess pieces and single-threaded Stockfish engine a
 
 ## Record a session
 
+Check the Relay window title while playing. **Recording** shows the saved half-move count. Check that it advances after a move. **Reading memory** is a one-time download. When every recovered score already exists, Relay says **Already up to date** and leaves those games in the library.
+
 Close LiveChess and any other recorder. Connect the board by USB data cable or pair it with macOS over Bluetooth Classic. In **Record live**, choose its serial port and start recording. A BLE-only connection without a serial port will not work.
 
 Leave **Record automatically** checked to remember that port after Relay verifies the board. While Relay is running, the next detected reconnection opens the live view and starts recording. Explicitly stopping keeps the board idle until you reconnect or start manually. You can forget the port in Settings. If macOS keeps a paired Bluetooth port visible while the board is off, use **Record live** to reconnect manually.
@@ -42,11 +44,13 @@ Leave **Record automatically** checked to remember that port after Relay verifie
 
 | Chess.com | Lichess |
 | --- | --- |
-| ![Copy PGN and open Chess.com from a saved score](docs/images/finish.png) | ![Connect Lichess to choose a study](docs/images/lichess.png) |
+| ![Chess.com review options in an earlier build](docs/images/finish.png) | ![Connect Lichess to choose a study](docs/images/lichess.png) |
 
 ### Chess.com
 
-Choose **Copy PGN & open Chess.com**. In [Analysis](https://www.chess.com/analysis), paste the score, select **Load**, then **Save** and choose a [Game Collection](https://support.chess.com/en/articles/13557248-how-do-i-use-game-collections). Select **Game Review** on Chess.com. For a repeat destination, remember its collection link in Relay. Open that shortcut and choose **Add Games** to paste into that collection. The final save happens on Chess.com. Its [public API](https://support.chess.com/en/articles/9650547-what-is-the-pubapi-and-how-do-i-use-it) is read-only.
+Choose **Open game on Chess.com** to load the previewed PGN directly in [Analysis](https://www.chess.com/analysis). Select **Game Review** or **Save** and choose a [Game Collection](https://support.chess.com/en/articles/13557248-how-do-i-use-game-collections). The analysis link includes the moves and any names you explicitly enable. It can appear in browser history. Treat it like the PGN itself.
+
+If the link is too long or the site stops accepting it, use the copy option and paste the PGN into Analysis, then select **Load**. A remembered collection also has a separate **Copy PGN & open collection** action for **Add Games**. Saving to a collection still happens on Chess.com.
 
 ### Lichess
 
@@ -116,7 +120,7 @@ Relay listens on the local loopback address. It stores your library under `~/Lib
 
 Relay is for one player or a pair sharing one board. It has no tournament pairings, multi-board bus, public broadcast, remote clock control or online play. Clock readings are samples from the connected device. Verify timing manually if it matters.
 
-Run the offline tests from the repository root with `python3 -B -m unittest discover -s tests -v`. They use a temporary library and offline fixtures for Lichess. The tests never publish games.
+Run the offline tests from the repository root with `python3 -B -m unittest discover -s tests -v` and `node tests/handoff.js`. They use a temporary library and offline fixtures for Lichess. The tests never publish games.
 
 For a hardware report, include the board model, firmware if known, connection type, macOS version, and the shortest move sequence that reproduces the issue. Avoid attaching private game libraries, raw logs or device identifiers.
 

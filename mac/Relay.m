@@ -115,7 +115,12 @@
 - (void)openSite:(NSURL *)url {
     if ([url.scheme isEqual:@"https"] && !url.user && !url.password && !url.port &&
         [@[@"www.chess.com",@"chess.com",@"lichess.org"] containsObject:url.host.lowercaseString])
-        [NSWorkspace.sharedWorkspace openURL:url];
+        if (![NSWorkspace.sharedWorkspace openURL:url]) {
+            NSAlert *notice = [NSAlert new];
+            notice.messageText = @"Couldn’t open your browser";
+            notice.informativeText = @"Check your default browser or copy the PGN from Preview PGN.";
+            [notice runModal];
+        }
 }
 - (void)webView:(WKWebView *)web decidePolicyForNavigationAction:(WKNavigationAction *)action
     decisionHandler:(void (^)(WKNavigationActionPolicy))decision {
@@ -149,6 +154,8 @@
         self.ready = YES;
         NSString *flag = [self.support stringByAppendingPathComponent:@"desktop-ready"];
         [NSBundle.mainBundle.bundlePath writeToFile:flag atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+    } else if ([action isEqual:@"recorder"] && [body[@"label"] isKindOfClass:NSString.class]) {
+        self.window.title = [@"Relay · " stringByAppendingString:body[@"label"]];
     } else if ([action isEqual:@"copy"] && [body[@"text"] isKindOfClass:NSString.class]) {
         NSPasteboard *board = NSPasteboard.generalPasteboard;
         [board clearContents];

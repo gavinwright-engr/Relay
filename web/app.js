@@ -295,11 +295,25 @@ function settings(){
 function palette(){let p=({wood:['#f1dcb4','#ad825f'],blue:['#e6eced','#7995ac'],sage:['#e6e3d2','#779b88']})[prefs.colors||'sage'];for(let i=0;i<2;i++)document.documentElement.style.setProperty('--sq'+(i+1),p[i])}
 let ports=[],liveLabels={},polling=false,lastState='',lastHash='',liveFlip=false
 let continuing=null
+let lastRecorderTitle='',heartbeat
+function showRecorderState(s){
+ if(!desktop)return
+ const label=!s?'Connection lost':!s.active?'Not recording':s.memoryOnly?'Reading memory':
+  s.status!=='Recording'||!s.board?'Connecting…':s.mismatch?'Check board':
+  'Recording · '+s.total+' half-move'+(s.total===1?'':'s')
+ if(label!==lastRecorderTitle){
+  desktop.postMessage({action:'recorder',label})
+  lastRecorderTitle=label
+ }
+ clearTimeout(heartbeat)
+ if(s?.active)heartbeat=setTimeout(()=>showRecorderState(null),5000)
+}
 async function poll(){
  if(polling||closed)return
  polling=true
  try{
   let res=await api('status'),changed=active!==!!res.active
+  showRecorderState(res)
   live=res;if(res.active&&worker)stopEngine();if(live.labels)liveLabels=live.labels;active=!!res.active
   let id=[active,res.status,res.total,res.gid,res.memory,res.games?.length].join('/')
   if(lastState!==id){lastState=id;await refresh();if(page==='library')drawList();drawHome();if(page==='review'&&game){enginePanel();if(res.gid===game.id&&!$('modal').open)await openGame(game.id,undefined,true)}}
@@ -314,7 +328,7 @@ async function poll(){
   }
   else if(hash!==lastHash)liveDraw()
   lastHash=hash
- }catch(e){if(!closed)toast('Connection to Relay lost. Check the recording window.')}
+ }catch(e){if(!closed){showRecorderState(null);toast('Could not refresh recording status. Check the live board.')}}
  finally{polling=false}
 }
 async function scope(op,value,ids){

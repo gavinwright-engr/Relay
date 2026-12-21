@@ -15,7 +15,7 @@ function drawHome(){
  if(page!=='home')return
  topbar((active?button('live','View live board','radio','primary','aria-label="View live board"'):ib('import','upload','Import games'))+ib('prefs','settings-2','Settings'))
  const recent=list.filter(r=>!r.trash).slice(0,8)
- let status=active?(live.memoryOnly?'Reading board memory…':'Recording in progress'):live.error?'Board disconnected':prefs.autoDevice?'Waiting for your board':'Ready to play'
+ let status=active?(live.memoryOnly?'Reading board memory…':live.status==='Recording'?'Recording in progress':'Connecting to board…'):live.error?'Board disconnected':prefs.autoDevice?'Waiting for your board':'Ready to play'
  let note=active?(live.notice||'Watching for moves.'):live.error|| (prefs.autoDevice?'Plug it in to record automatically, or download games you played earlier.':'Record live over USB or Bluetooth, or download earlier games from the board.')
  html('dock','<div class="dockart" aria-hidden="true"><img src="/wn.svg"></div><div class="docktext"><h1>'+esc(status)+'</h1><p>'+esc(note)+'</p><div class="row wrap">'+(active?button('live','View live board','radio','primary'):button('connect','Record live','radio','primary')+button('read','Read memory','download'))+'</div></div>')
  html('recent',recent.length?'<div class="panel">'+recent.map(r=>'<div class="savedrow" data-id="'+r.id+'"><button class="savedname clip" data-act="open"><strong>'+esc(recordingTitle(r))+'</strong><small class="clip">'+esc([day(r.h.Date),r.h.Time,r.collection,Math.ceil(r.count/2)+' moves'].filter(Boolean).join('  ·  '))+'</small></button>'+(r.review?'<span class="warning" title="Check the score">'+ico('flag')+'</span>':'')+'<span class="badge">'+result(r.h.Result)+'</span>'+(active&&r.id===live.gid?button('live','Live','radio','slim'):button(r.count?'send':'open',r.count?'Review':'Open',r.count?'arrow-up-right':'chevron-right','slim'))+'</div>').join('')+'</div>':'<div class="panel zerostate"><strong>Your games will appear here.</strong><small>Already have a game?</small>'+button('import','Import PGN','upload','slim')+'</div>')
@@ -40,7 +40,7 @@ function liveDraw(){
  const ids=memoryIds(l)
  html('feedback','<div class="spread hint '+(l.mismatch||l.error?'warn':'')+'"><span>'+esc(message||'Set up the starting position.')+'</span>'+(l.lastMove&&!l.memoryOnly?'<b>'+esc(l.lastMove)+'</b>':'')+'</div>'+(l.memory&&!l.memoryOnly?'<div class="spread retrieval"><small>'+esc(l.memory)+'</small>'+(ids.length?button('recovered','Review games','arrow-up-right','slim'):'')+'</div>':'')+(!active?button('home','Recordings','arrow-left','slim'):''))
 }
-const memoryIds = l=>l.imported?.length?l.imported:l.previous||[]
+const memoryIds = l=>l.imported||[]
 function activity(){
  const l=live
  modal('Board activity','<div class="stack"><small>'+esc([l.port,l.serial?'#'+l.serial:'',l.version?'v'+l.version:''].filter(Boolean).join(' · '))+'</small>'+(active&&!l.memoryOnly?button('swaplive','Swap players for next game','arrow-up-down'):'')+'<div class="row wrap">'+(l.games||[]).map((id,j)=>button('session','Game '+(j+1),'chess-knight','slim','data-value="'+id+'"')).join('')+'</div><div class="log">'+esc((l.log||[]).join('\n'))+'</div>'+button('help','Recording guide','circle-question-mark')+'</div>')
@@ -78,6 +78,9 @@ async function sessionSaved(l){
  doneSession=l.raw
  await refresh();prefs=await api('settings')
  const ids=l.memoryOnly?memoryIds(l):l.games||[]
+ if(!l.error&&l.memoryOnly&&!ids.length&&l.previous?.length){
+  home();toast('Already up to date · '+l.previous.length+' previously saved');return
+ }
  if(!ids.length||l.error){livePage();return}
  home();await finishGames(ids)
 }
@@ -107,7 +110,7 @@ function drawFinish(){
  '<div class="shareopts"><label class="checkrow"><input type="checkbox" id="include" '+(needsNames?'checked':'')+'>Include player names</label><details><summary>Preview PGN</summary><textarea readonly id="publicpgn" rows="6"></textarea></details></div><div id="sent" role="status"></div></div>',
  (n>1?'<div class="row batch">'+ib('earlier','chevron-left','Previous game','',jdisabled(index===0))+'<small>'+(index+1)+' of '+n+'</small>'+ib('later','chevron-right','Next game','',jdisabled(index===n-1))+'</div>':'')+
  (r.review?'':button('checkscore','Open score','chess-knight','slim'))+button('close','Done','','slim'))
- $('include').onchange=()=>{needsNames=$('include').checked;$('publicpgn').value=outPGN();html('sent','')}
+ $('include').onchange=()=>{needsNames=$('include').checked;$('publicpgn').value=outPGN();html('sent','');if(site==='chess'&&val('chessdest')!=='add')chessGuide()}
  $('publicpgn').value=outPGN()
  destination()
 }
@@ -128,7 +131,7 @@ function destination(){
  if(site==='chess'){
   const bookmarks=prefs.bookmarks||[]
   const preferred=bookmarks.find(b=>b.label===recording.collection)
-  html('destination',drop('chessdest','Open on Chess.com',[[onlineGuide,'Analysis · choose a collection when saving'],...bookmarks.map(b=>[b.url,b.label]),['add','+  Remember a collection link…']],preferred?.url||onlineGuide)+'<div id="chessguide"></div>')
+  html('destination',drop('chessdest','Collection shortcut',[[onlineGuide,'Choose a collection when saving'],...bookmarks.map(b=>[b.url,b.label]),['add','+  Remember a collection link…']],preferred?.url||onlineGuide)+'<div id="chessguide"></div>')
   $('chessdest').onchange=chessGuide
   chessGuide()
  }else{
@@ -139,8 +142,24 @@ function destination(){
 function chessGuide(){
  const dest=val('chessdest')
  if(dest==='add')return html('chessguide','<div class="stack">'+field('bookmarkname','Collection name',recording.collection)+field('bookmarkurl','Collection URL','','https://www.chess.com/analysis/collections/…')+'<div class="spread">'+extLink(onlineGuide+'/collections','Find collection','slim')+button('addbookmark','Save link','check','primary slim')+'</div></div>')
- const direct=dest!==onlineGuide
- html('chessguide','<div class="stack"><div class="hint">'+(direct?'Choose <b>Add Games</b> in the collection, then paste the PGN and load it.':'Paste the PGN and click <b>Load</b>. Click <b>Save</b> and choose your collection.')+' Select <b>Game Review</b> on Chess.com.</div>'+button('handoff','Copy PGN & open Chess.com','arrow-up-right','primary')+(direct?button('forgetlink','Forget shortcut','','slim'):'')+'</div>')
+ const collection=dest!==onlineGuide
+ const link=analysisURL(outPGN())
+ const guide=link?'The game opens in Analysis. Choose <b>Game Review</b> or <b>Save</b> to add it to a collection.':'This score is too long for a link. Paste the copied PGN into Analysis and click <b>Load</b>.'
+ const privacy=link?'<small>The link contains the moves'+(needsNames?' and player names':'')+' and may stay in browser history.</small>':''
+ const shortcut=collection?'<div class="spread">'+button('collectionpaste','Copy PGN & open collection','arrow-up-right','slim')+button('forgetlink','Forget shortcut','','slim')+'</div>':''
+ html('chessguide','<div class="stack"><div class="hint">'+guide+'</div>'+button('handoff',link?'Open game on Chess.com':'Copy PGN & open Analysis','arrow-up-right','primary')+privacy+shortcut+'</div>')
+}
+function analysisURL(pgn){
+ // Keep the complete preview, including newlines, check (+) and mate (#).
+ const url=onlineGuide+'?pgn='+encodeURIComponent(pgn)
+ return url.length<=7500?url:null
+}
+function openChessGame(){
+ const url=analysisURL(outPGN())
+ if(!url)return copyOpen(onlineGuide)
+ const win=reviewWindow()
+ if(win){win.opener=null;win.location.replace(url)}
+ html('sent','<div class="spread">'+(win?'<small>Board empty?</small>':extLink(url,'Open game','slim'))+button('manualchess','Copy PGN & open blank Analysis','','slim')+'</div>')
 }
 function reviewWindow(){
  if(!desktop)return window.open('about:blank','_blank')
@@ -154,7 +173,8 @@ async function copyOpen(url){
   try{
    await promise
    if(win)win.location.replace(url)
-   html('sent','<small>PGN copied. Finish saving on the site.</small>'+(win?'':extLink(url,'Open site','slim')))
+   const tip=url===onlineGuide?'Paste into Analysis and click Load.':chessURL(url)?'Select Add Games, then paste and load.':'Finish saving on the site.'
+   html('sent','<small>PGN copied. '+tip+'</small>'+(win?'':extLink(url,'Open site','slim')))
    return
   }catch{win?.close()}
  }
@@ -227,8 +247,10 @@ async function sendAction(a,el,i,v){
  }
  case 'forgetlink':
   prefs=await api('settings',{bookmarks:prefs.bookmarks.filter(b=>b.url!==val('chessdest'))});return destination()
- case 'handoff':{
-  const url=val('chessdest')===onlineGuide?onlineGuide:chessURL(val('chessdest'))
+ case 'handoff':return openChessGame()
+ case 'manualchess':return copyOpen(onlineGuide)
+ case 'collectionpaste':{
+  const url=chessURL(val('chessdest'))
   if(!url)throw Error('Choose a Chess.com destination.')
   return copyOpen(url)
  }
