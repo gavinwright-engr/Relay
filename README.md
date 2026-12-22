@@ -56,7 +56,7 @@ Each run makes a separate folder in `~/Library/Application Support/Wrightec Rela
 
 ![One continuous timeline with a board, move list and game boundaries](docs/images/timeline.png)
 
-- Use the slider or arrow keys to step through moves. Small ticks mark the start of each game.
+- Use the slider or arrow keys to step through moves. Each game has a colored section sized by its number of positions. Click a section to jump to its start. Its move list uses the same color. Splitting or joining games updates the timeline immediately.
 - Choose **Split here** after the last move of a game. Start the next section from the standard setup or the current position. **Join previous** removes a boundary and checks the combined moves.
 - For a correction, select the move, choose **Change move**, then click the piece and destination. **Insert** adds a move after the selected position. The later moves stay in the list. Repair or delete any illegal continuation before saving.
 - **Exclude game** leaves a section out of this session. The trim icon removes the rest of the current section from the draft. Undo and redo are available until you save or leave.
@@ -64,7 +64,9 @@ Each run makes a separate folder in `~/Library/Application Support/Wrightec Rela
 
 ### Inspect the sensor log
 
-Choose **Timeline → Board recording** or use the activity icon in the editor. Step through the raw board changes, including temporary positions while pieces are in hand. Use **Next setup**, **Mark start** and **Mark end**, then edit the range or append it to the current draft. Only legal moves can become PGN. Unmatched positions stay in the original capture.
+Choose **Timeline → Board recording** or use the activity icon in the editor. Relay estimates the games from starting setups and legal move sequences. A missed reset needs a recognizable opening and a legal continuation. Click a colored section to select a game, or choose **All estimated games**. Width follows the number of sensor frames. Gray gaps are unassigned. Amber stripes flag inferred starts, reconstructed moves, uncertain endings or short fragments.
+
+Step through the raw board changes, including temporary positions while pieces are in hand. Use **Next setup**, **Mark start** and **Mark end**, then edit the range or append it to the current draft. Only legal moves can become PGN. Unmatched positions stay in the original capture.
 
 ![Raw board recording with range controls](docs/images/recording.png)
 

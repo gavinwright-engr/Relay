@@ -3,7 +3,7 @@ import json
 import re
 
 from reader import (START, Follower, arrangement960, chess, events, fingerprint,
-                    history, position, readpgn, recover, result_of)
+                    history, position, readpgn, recorded_games, recover, result_of)
 
 
 def section(game, source=None, rev=None):
@@ -149,12 +149,40 @@ def setup(s):
     return s in (START,START[::-1]) or arrangement960(s) is not None or arrangement960(s[::-1]) is not None
 
 
-def clip(rows, first, last, start=None, flip=False):
+def estimates(rows):
+    """Index game-sized runs, leaving setup noise and unmatched tails unassigned."""
+    ranges=[]
+    for game, first, last, flip, inferred in recorded_games(rows, estimate_opening=True):
+        plies=sum(1 for _ in game.mainline_moves())
+        issues=[]
+        if inferred:
+            issues.append('Estimated start')
+        if any('[Review]' in node.comment for node in game.mainline()):
+            if any('Reconstructed' in node.comment for node in game.mainline()):
+                issues.append('Reconstructed move')
+            if 'Unmatched' in game.end().comment:
+                issues.append('Check ending')
+        if plies<4 and game.headers['Result']=='*':
+            issues.append('Short fragment')
+        ranges.append(dict(first=first, last=last, flip=flip, inferred=inferred,
+                           plies=plies, issues=issues, result=game.headers['Result']))
+    return ranges
+
+
+def clip(rows, first, last, start=None, flip=False, estimated=False, inferred=False):
     """Use an inclusive range. Optional FEN gives a mid-game clip its turn and rights."""
     if not 0 <= first < last < len(rows):
         raise ValueError('Select a starting position and at least one later position.')
     seq = rows[first:last+1]
-    if start:
+    if estimated:
+        # Reuse the original replay context, including warnings about unmatched
+        # changes after the selected end and opening moves inferred before it.
+        matches=[(game,a,b) for game, a, b, _, _ in recorded_games(rows,estimate_opening=True)
+                 if a>=first and b<=last]
+        if not matches or matches[0][1]!=first or matches[-1][2]!=last:
+            raise ValueError('The estimated ranges changed. Inspect this recording again.')
+        games=[item[0] for item in matches]
+    elif start:
         b = chess.Board(start)
         if not b.is_valid() or position(b) != (seq[0][0][::-1] if flip else seq[0][0]):
             raise ValueError('The starting FEN must match the selected board and have a valid turn.')
@@ -168,9 +196,17 @@ def clip(rows, first, last, start=None, flip=False):
         if f.board and f.board.move_stack:
             games.append(f.game())
     else:
-        if not setup(seq[0][0]):
+        if setup(seq[0][0]):
+            games = list(recover(seq,keep_short=True))
+        elif inferred:
+            # A manual end adjustment can keep an inferred start. Require the
+            # same evidence as detection, with no silent skip to a later setup.
+            found=list(recorded_games(seq,estimate_opening=True))
+            if not found or found[0][1]!=0:
+                raise ValueError('Select a starting setup or specify whose turn it is.')
+            games=[item[0] for item in found]
+        else:
             raise ValueError('Select a starting setup or specify whose turn it is.')
-        games = list(recover(seq,keep_short=True))
     if not games:
         raise ValueError('No legal moves found in this range. Adjust the endpoints or starting turn.')
     return [section(game) for game in games]

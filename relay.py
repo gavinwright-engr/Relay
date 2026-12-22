@@ -503,8 +503,9 @@ def timeline_api(k,d):
     if k in ('timeline-frames','timeline-clip'):
         rows=timeline.samples(RAW,d['name'])
         if k=='timeline-frames':
-            return [dict(board=s,time=t,setup=timeline.setup(s)) for s,t,_,_ in rows]
-        return timeline.clip(rows,d['first'],d['last'],d.get('fen'),d.get('flip',False))
+            return dict(frames=[dict(board=s,time=t,setup=timeline.setup(s)) for s,t,_,_ in rows],
+                        ranges=timeline.estimates(rows))
+        return timeline.clip(rows,d['first'],d['last'],d.get('fen'),d.get('flip',False),d.get('estimated',False),d.get('inferred',False))
     with lock:
         if k=='timeline-load':
             rows=session_rows(d['ids'])

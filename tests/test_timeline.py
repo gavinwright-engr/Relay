@@ -69,6 +69,48 @@ class TimelineTests(unittest.TestCase):
             (root/'alias.bin').symlink_to(root/'board.bin')
             self.assertRaises(ValueError,t.samples,root,'alias.bin')
 
+    def test_estimates_exclude_setup_noise_and_unmatched_tails(self):
+        a=score('1. d4 d5 2. c4 *')
+        b=score('1. e4 e5 *')
+        noise=('.'*64,None,None,None)
+        def frames(g):
+            return [(position(n.board()),None,None,None) for n in [g,*g.mainline()]]
+        rows=[noise,*frames(a),noise,noise,*frames(b)]
+        first,second=t.estimates(rows)
+        self.assertEqual((first['first'],first['last'],first['plies']),(1,4,3))
+        self.assertIn('Check ending',first['issues'])
+        self.assertEqual((second['first'],second['last']),(7,9))
+        self.assertIn('Short fragment',second['issues'])
+        selected=t.clip(rows,1,4,estimated=True)
+        self.assertEqual(len(selected),1)
+        self.assertIn('Unmatched',selected[0]['raw'])
+        self.assertEqual(t.estimates([noise,noise]),[])
+
+    def test_estimated_reset_and_rotated_board(self):
+        a=score('1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 *')
+        b=score('1. d4 Nf6 2. c4 g6 *')
+        rows=[(position(n.board()),None,None,None) for n in [a,*a.mainline()]]
+        missing=[(position(n.board())[::-1],None,None,None) for n in b.mainline()]
+        one,two=t.estimates(rows+missing)
+        self.assertEqual((one['last'],two['first'],two['last']),(8,9,12))
+        self.assertTrue(two['inferred'] and two['flip'])
+        self.assertIn('Estimated start',two['issues'])
+        self.assertEqual(t.estimates(missing[:1]),[])
+        self.assertEqual(t.estimates(missing)[0]['plies'],4)
+        picked=t.clip(rows+missing,9,12,estimated=True)
+        self.assertEqual(picked[0]['moves'],['d2d4','g8f6','c2c4','g7g6'])
+        trimmed=t.clip(rows+missing,9,11,inferred=True)
+        self.assertEqual(trimmed[0]['moves'],['d2d4','g8f6','c2c4'])
+        self.assertRaises(ValueError,t.clip,rows+missing,0,11,estimated=True)
+
+    def test_repeated_setups_takebacks_and_clock_gaps(self):
+        g=score('1. e4 e5 2. Nf3 Nc6 *')
+        seq=[position(n.board()) for n in [g,*g.mainline()]]
+        layout=[seq[0],seq[0],*seq[1:],seq[3],seq[4],seq[0],seq[0]]
+        rows=[(s,'2026-01-01T%02d:00:00'%n,None,None) for n,s in enumerate(layout)]
+        game,=t.estimates(rows)
+        self.assertEqual((game['first'],game['last'],game['plies']),(0,7,4))
+
     def test_private_database(self):
         with tempfile.TemporaryDirectory() as home:
             subprocess.run([sys.executable,'-IB',__file__,'fixture'],check=True,

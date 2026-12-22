@@ -3,7 +3,7 @@ body[data-page=timeline] main{margin:0}
 body[data-page=timeline] #top,body[data-page=timeline] #view{max-width:1170px;margin:auto;padding-inline:24px}
 body[data-page=timeline] #top{height:78px}
 .cutdesk{display:grid;grid-template-columns:minmax(320px,1.34fr) minmax(320px,1fr);gap:clamp(18px,3vw,40px);align-items:start}
-.cutleft{width:100%;max-width:clamp(320px,calc(100dvh - 254px),660px);justify-self:center}
+.cutleft{width:100%;max-width:clamp(320px,calc(100dvh - 286px),660px);justify-self:center}
 #cuttitle{min-height:40px;font-size:16px;padding-bottom:10px}
 #cuttitle span{font-weight:600;color:var(--green);flex-shrink:0}
 .cutright{display:flex;flex-direction:column;height:clamp(485px,calc(100dvh - 130px),790px);min-width:0;overflow:hidden}
@@ -24,8 +24,6 @@ body[data-page=timeline] #top{height:78px}
 #cuttools .row{gap:7px}
 #cuttools .btn{flex:1;font-size:12px;padding-inline:9px}
 .cutwarn{display:block;width:100%;border-radius:7px;padding:9px;text-align:left;font-size:13px}
-.cutscrub{position:relative;height:38px;display:flex;align-items:center;margin:5px 0}
-.cutscrub i{background:var(--green);height:8px;width:2px;position:absolute;top:0;pointer-events:none}
 #cutrange,#rawrange{margin:0;accent-color:var(--green);padding:0;cursor:pointer}
 #cutcount{min-width:68px;text-align:center}
 .rawgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(270px,1fr);gap:18px;align-items:start}
@@ -47,3 +45,37 @@ body[data-page=timeline] #top{height:78px}
 body[data-page=library] .selectbar{flex-wrap:wrap}
 body[data-page=library] .selectbar .row{flex-wrap:wrap}
 .desk .sessionbar{flex-wrap:wrap}
+
+/* Board changes and saved moves share the same timeline scale. */
+.tone0{--wash:#cfe6db;--tone:#20644e}
+.tone1{--wash:#d4e5f6;--tone:#2b5d8c}
+.tone2{--wash:#e5dcf6;--tone:#6c4c91}
+.tone3{--wash:#f5dcd8;--tone:#934439}
+.tone4{--wash:#dce8bd;--tone:#4c631c}
+.trackkey{display:inline-block;vertical-align:middle;background:var(--tone);height:10px;width:10px;margin:0 8px 2px 0;border-radius:3px}
+.cutstart{background:var(--wash)}
+.cutsection.playing .cutstart{box-shadow:inset 3px 0 var(--tone)}
+.cutsection.playing .cutmove.current{background:var(--tone)!important}
+#cutlist .cutstart.current .trackkey{background:#fff}
+.gametrack{position:relative;margin:16px 0 0;isolation:isolate}
+.bandrail{position:relative;background:#e1e5e3;border-radius:7px;height:32px}
+.gameband{position:absolute;height:100%;min-height:0;border:1px solid var(--bg);border-radius:7px;background:var(--wash);color:var(--tone);font:620 12px Inter,system-ui,sans-serif;display:flex;align-items:center;justify-content:center;gap:7px;overflow:hidden;white-space:nowrap;container-type:inline-size}
+.gameband.playing{background:var(--tone);color:white}
+.gameband.uncertain{background-image:repeating-linear-gradient(125deg,#f3b344 0 4px,#fadd9b 4px 8px);background-size:100% 5px;background-position:bottom;background-repeat:no-repeat}
+.gameband:hover,.gameband.picked{outline:2px solid var(--tone);outline-offset:-2px}
+.bandmoves{font-weight:480;font-size:11px}.bandindex{display:none}
+@container (width < 145px){.bandmoves{display:none}}
+@container (width < 68px){.bandname{display:none}.bandindex{display:inline}}
+@container (width < 22px){.bandindex{display:none}}
+.bandhead{position:absolute;z-index:1;left:var(--cursor);top:-5px;bottom:-7px;pointer-events:none;width:2px;transform:translateX(-1px);background:linear-gradient(#142b21 0 8px,transparent 8px 34px,#142b21 34px);border-radius:3px}
+.bandhead:before{content:'';position:absolute;top:-2px;left:-3px;width:8px;height:6px;background:#142b21;border-radius:2px}
+.bandselection{position:absolute;top:35px;height:3px;background:var(--green);border-radius:4px}
+#cutrange,#rawrange{display:block;min-height:0;height:25px;position:relative;margin:2px 0 0;border:0;background:transparent}
+#rawrange{margin-top:5px}
+.bandlabel{margin-top:13px;flex-wrap:wrap}
+#rawstatus{font-size:12px;color:var(--mut)}
+#rawstatus strong{color:#86550b}
+.bandhelp{display:block;font-size:12px;line-height:1.5}
+#rawselect{font-size:13px}
+.rawgrid>.stack{min-width:0;gap:10px}
+@media(max-width:760px){#rawboard{max-width:310px;margin:auto}.bandlabel{gap:6px}.rawgrid>.stack{gap:6px}}

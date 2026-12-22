@@ -199,30 +199,54 @@ def opening_positions():
     return starts
 
 def recover(seq, keep_short=False):
-    """Replay the log. A missed reset needs two consecutive legal new positions."""
+    """Export just the scores. Recording review also uses their frame ranges."""
+    for game, _, _, _, _ in recorded_games(seq, keep_short):
+        yield game
+
+
+def recorded_games(seq, keep_short=True, estimate_opening=False):
+    """Yield each score with inclusive setup and last matched frame, rotation and inferred start."""
     f=Follower()
     candidate=None
-    for args in seq:
+    first=last=0
+    for frame,args in enumerate(seq):
         if isinstance(args,dict):
+            first=last=frame
             prior=next(readpgn(args['pgn']))
             f.begin(518,args['flip'],args['time'],prior.end().board())
             f.times=[n.clock() for n in prior.mainline()]
             candidate=None
             continue
         s,at,clock,begin=args
+        prior_board, rotated = f.board, f.flip
+        inferred = getattr(f,'inferred',False)
         changes=list(f.ingest(*args))
         for g,why in changes:
-            if why=='close' and (keep_short or g.end().ply()-g.board().ply()>=2):yield g
+            if why=='close':
+                if keep_short or g.end().ply()-g.board().ply()>=2:
+                    yield g,first,last,rotated,inferred
+            else:
+                last=frame
         b=f.board
-        if (changes or not b or b.chess960 or not b.move_stack or
-                not (f.pending or f.terminal) or s in (position(b),position(b)[::-1])):
+        if b is not prior_board:
+            first=last=frame
             candidate=None
             continue
-        if not f.terminal and len(b.move_stack)<6:continue
+        # Only the inspector may infer an opening before the first observed setup.
+        if b is None:
+            if not estimate_opening:continue
+        else:
+            if (changes or b.chess960 or not b.move_stack or
+                    not (f.pending or f.terminal) or s in (position(b),position(b)[::-1])):
+                candidate=None
+                continue
+            if not f.terminal and len(b.move_stack)<6:continue
         if candidate:
             oriented=s[::-1] if candidate.flip else s
             if oriented in options(candidate.board.fen(),False):
-                yield f.game()
+                if b is not None:
+                    yield f.game(),first,last,f.flip,f.inferred
+                first,last=candidate_frame,frame
                 f=candidate
                 candidate=None
                 list(f.ingest(*args))
@@ -235,7 +259,8 @@ def recover(seq, keep_short=False):
             moves=opening_positions().get(s[::-1] if flip else s)
             if not moves:continue
             candidate=Follower()
-            candidate.count=f.count+1
+            candidate_frame=frame
+            candidate.count=f.count+int(b is not None)
             candidate.begin(518,flip,at)
             candidate.inferred=True
             for j,move in enumerate(moves):
@@ -243,7 +268,7 @@ def recover(seq, keep_short=False):
                 candidate.times.append(None)
                 candidate.move_dates.append(at if j==len(moves)-1 else None)
             break
-    if f.board and f.board.move_stack:yield f.game()
+    if f.board and f.board.move_stack:yield f.game(),first,last,f.flip,f.inferred
 
 def legacy(src):
     data=json.loads(src)

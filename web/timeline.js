@@ -30,8 +30,39 @@ const Timeline=(()=>{
   html('view','<div class="cutdesk"><section class="cutleft"><div class="spread" id="cuttitle"></div><div class="board" id="cutboard"></div><div id="cutnav"></div></section><section class="panel cutright"><div class="spread cutbar"><b>Session moves</b><div class="row">'+cmd('add','Add games','plus')+icon('raw','activity','Inspect board recording')+'</div></div><div id="cutlist"></div><div id="cuttools"></div></section></div>')
   rebuild(0,0)
  }
+ // Each segment spans its inclusive frame or move range, including the setup.
+ const tint=i=>'tone'+i%5
+ function track(id,count,ranges){
+  const isRaw=id==='raw'
+  const bars=ranges.map((r,i)=>{
+   const width=(r.last-r.first+1)*100/count
+   const name=isRaw?'Game '+(i+1):gameName(i)
+   const moves=Math.ceil(r.plies/2)+' move'+(r.plies<=2?'':'s')
+   const hint=[name,moves,isRaw?'Frames '+(r.first+1)+'–'+(r.last+1):'',...r.issues].filter(Boolean).join(' · ')
+   const title=isRaw?'Game '+(i+1):r.number?'Game '+r.number:'Part '+(i+1)
+   return '<button data-act="tl-'+(isRaw?'estimate':'seek')+'" data-value="'+(isRaw?i:r.first)+'" data-band="'+i+'" class="gameband '+tint(i)+(r.issues.length?' uncertain':'')+'" style="left:'+100*r.first/count+'%;width:'+width+'%" aria-label="'+esc(hint)+'" title="'+esc(hint)+'">'+
+    '<span class="bandindex">'+(isRaw?i+1:r.number||i+1)+'</span><span class="bandname">'+title+'</span><span class="bandmoves">'+moves+'</span></button>'
+  }).join('')
+  return '<div class="gametrack" id="'+id+'track"><div class="bandrail">'+bars+'<div class="bandhead"></div></div>'+
+   '<div class="bandselection"></div><input id="'+id+'range" aria-label="'+(isRaw?'Recorded frame':'Session position')+'" type="range" min="0" max="'+(count-1)+'"></div>'
+ }
+ function cursor(id,p,index,first,last){
+  const rail=$(id+'track'),range=$(id+'range'),count=Number(range.max)+1
+  range.value=p
+  rail.style.setProperty('--cursor',100*(p+.5)/count+'%')
+  rail.querySelector('.playing')?.classList.remove('playing')
+  rail.querySelector('[data-band="'+index+'"]')?.classList.add('playing')
+  if(first!=null){
+   const bar=rail.querySelector('.bandselection')
+   bar.style.left=(100*first/count)+'%'
+   bar.style.width=(100*Math.max(0,last-first+1)/count)+'%'
+   rail.querySelector('.picked')?.classList.remove('picked')
+   if(raw.estimated&&raw.chosen>=0)rail.querySelector('[data-band="'+raw.chosen+'"]')?.classList.add('picked')
+  }
+ }
  function rebuild(index,n){
   points=[]
+  const ranges=[]
   const htmls=parts.map((part,i)=>{
    const v=views[i],begin=points.length
    const h=list.find(x=>x.id===part.source)?.h
@@ -43,13 +74,14 @@ const Timeline=(()=>{
     const label=st?st.label:move.slice(0,2)+'→'+move.slice(2)
     return '<button class="cutmove '+(!st?'blocked':st.review?'flagged':'')+'" data-act="tl-seek" data-value="'+p+'" title="'+esc(st?.review?'Check recorded move':move)+'">'+esc(label)+'</button>'
    }).join('')
-   return '<div class="cutsection"><button data-act="tl-seek" data-value="'+begin+'" class="cutstart spread"><span class="clip">'+esc(gameName(i)+(time?' · '+time:''))+'</span><small>'+esc(v.problem?'Repair move':result(v.result))+'</small></button><div class="cutmoves">'+(moves||'<small>Add a move or remove this game.</small>')+'</div></div>'
+   const issues=v.problem?['Repair move']:v.line.some(st=>st.review)?['Check score']:[]
+   ranges.push({first:begin,last:points.length-1,plies:part.moves.length,number:part.source,issues})
+   return '<div class="cutsection '+tint(i)+'" data-section="'+i+'"><button data-act="tl-seek" data-value="'+begin+'" class="cutstart spread"><span class="clip"><i class="trackkey"></i>'+esc(gameName(i)+(time?' · '+time:''))+'</span><small>'+esc(v.problem?'Repair move':result(v.result))+'</small></button><div class="cutmoves">'+(moves||'<small>Add a move or remove this game.</small>')+'</div></div>'
   })
   html('cutlist',htmls.join(''))
   const blocked=views.some(v=>v.problem||v.line.length===1)
   html('top','<div class="row">'+icon('exit','arrow-left','Back to recordings')+'<div><h1>Session editor</h1><div class="subtitle">'+parts.length+' game'+(parts.length===1?'':'s')+' · Originals kept</div></div></div><div class="row">'+icon('undo','undo-2','Undo',!undo.length)+icon('redo','rotate-cw','Redo',!redo.length)+cmd('save','Save session','check','primary',blocked)+'</div>')
-  const markers=points.map((p,k)=>p.n===0&&k?'<i style="left:'+(100*k/Math.max(1,points.length-1))+'%"></i>':'').join('')
-  html('cutnav','<div class="cutscrub">'+markers+'<input id="cutrange" aria-label="Session position" type="range" min="0" max="'+(points.length-1)+'"></div><div class="spread cutstep">'+icon('flip','repeat-2','Flip board')+'<div class="row">'+icon('prevgame','chevrons-left','Previous game')+icon('prev','chevron-left','Previous position')+'<small id="cutcount"></small>'+icon('next','chevron-right','Next position')+icon('nextgame','chevrons-right','Next game')+'</div>'+icon('end','arrow-right','Go to last position')+'</div>')
+  html('cutnav',track('cut',points.length,ranges)+'<div class="spread cutstep">'+icon('flip','repeat-2','Flip board')+'<div class="row">'+icon('prevgame','chevrons-left','Previous game')+icon('prev','chevron-left','Previous position')+'<small id="cutcount"></small>'+icon('next','chevron-right','Next position')+icon('nextgame','chevrons-right','Next game')+'</div>'+icon('end','arrow-right','Go to last position')+'</div>')
   $('cutrange').oninput=e=>jump(+e.target.value)
   jump(slot(index,Math.min(n,parts[index].moves.length)))
  }
@@ -63,7 +95,9 @@ const Timeline=(()=>{
   const title=mode?(mode==='replace'?'Replace '+(v.line[n]?.san||parts[i].moves[n-1]):'Insert a move')+' · '+(st.turn==='w'?'White':'Black')+' to move':label
   html('cuttitle','<strong class="clip">'+esc(gameName(i))+'</strong><span>'+esc(title)+'</span>')
   html('cutboard',board(st,flip,pick,!!mode))
-  $('cutrange').value=pos
+  cursor('cut',pos,i)
+  $('cutlist').querySelector('.playing')?.classList.remove('playing')
+  $('cutlist').querySelector('[data-section="'+i+'"]').classList.add('playing')
   $('cutcount').textContent=(pos+1)+' / '+points.length
   const box=$('cutlist')
   box.querySelector('.current')?.classList.remove('current')
@@ -108,22 +142,43 @@ const Timeline=(()=>{
   const opts=choices.map(r=>[r.name,(r.name.endsWith('.bin')?'Memory · ':'Live · ')+r.name.replace(/^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d).*/,'$1-$2-$3 · $4:$5:$6')+' · '+Math.ceil(r.size/1024)+' KB'])
   modal('Board recording','<div class="stack">'+drop('cutfile','Saved on this Mac',opts,opts[0][0])+'<small>Step through individual sensor changes, including lifted pieces. File times indicate when Relay captured or downloaded the data.</small></div>',cmd('frames','Inspect recording','arrow-right','primary'))
  }
+ function selectEstimate(i){
+  const r=raw.ranges[i]
+  raw.chosen=i
+  raw.estimated=!!raw.ranges.length
+  raw.inferredStart=!!(r||raw.ranges[0])?.inferred
+  raw.first=r?.first??raw.ranges[0]?.first??Math.max(0,raw.frames.findIndex(f=>f.setup))
+  raw.last=r?.last??raw.ranges.at(-1)?.last??raw.frames.length-1
+  raw.p=raw.first
+  raw.flip=r?.flip??raw.ranges[0]?.flip??false
+  rawPaint()
+ }
  function rawPaint(){
-  const {frames,first,last,p,flip}=raw,s=frames[p]
+  const {frames,first,last,p,flip,ranges,estimated,chosen}=raw,s=frames[p]
+  const i=ranges.findIndex(r=>r.first<=p&&p<=r.last),current=ranges[i]
   html('rawboard',board(s,flip,'',false))
-  $('rawrange').value=p
+  cursor('raw',p,i,first,last)
   html('rawlabel','<b>Frame '+(p+1)+' of '+frames.length+'</b><small>'+esc([s.time?.slice(11,19),s.setup?'Setup':''].filter(Boolean).join(' · '))+'</small>')
-  $('rawspan').textContent='Frames '+(first+1)+' – '+(last+1)
-  $('rawturn').parentElement.hidden=frames[first].setup
+  $('rawspan').textContent=(estimated?(chosen<0?'All games':'Game '+(chosen+1)):'Manual range')+' · '+(first<=last?'Frames '+(first+1)+'–'+(last+1):'End precedes start')
+  $('rawturn').parentElement.hidden=estimated||raw.inferredStart||frames[first].setup
+  $('rawclip').disabled=first>=last
+  $('rawselect').value=estimated?String(chosen):'manual'
+  const note=current?.issues.join(' · ')
+  html('rawstatus',current?'<span class="trackkey '+tint(i)+'"></span>Game '+(i+1)+' · '+Math.ceil(current.plies/2)+(current.plies<=2?' move':' moves')+(note?' · <strong>'+esc(note)+'</strong>':''):'Outside estimated games')
  }
  async function frames(){
-  const name=val('cutfile'),seq=await api('timeline-frames',{name})
-  const first=Math.max(0,seq.findIndex(f=>f.setup))
-  raw={name,frames:seq,first,last:seq.length-1,p:first,flip:false}
-  modal('Board recording','<div class="rawgrid"><div><div id="rawboard" class="board"></div><input aria-label="Recorded frame" id="rawrange" type="range" min="0" max="'+(seq.length-1)+'"></div><div class="stack"><div class="spread" id="rawlabel"></div><div class="row">'+icon('frameprev','chevron-left','Previous frame')+icon('framenext','chevron-right','Next frame')+cmd('setup','Next setup')+icon('rotate','repeat-2','Rotate raw board')+'</div><div class="row">'+cmd('first','Mark start')+cmd('last','Mark end')+'</div><b id="rawspan"></b>'+drop('rawturn','Turn at start',[['w','White'],['b','Black']],'w')+'<small>For a midgame start, orient White at the bottom. Castling and en passant rights are unknown and omitted. Check inferred moves before saving.</small></div></div>',
-    cmd('raw','Other file')+cmd('clip',page==='timeline'?'Append range':'Edit range','arrow-right','primary'),true)
+  const name=val('cutfile')
+  const {frames:seq,ranges}=await api('timeline-frames',{name})
+  raw={name,frames:seq,ranges}
+  const choices=[[-1,'All estimated games'],...ranges.map((r,i)=>[i,'Game '+(i+1)+' · '+Math.ceil(r.plies/2)+(r.plies<=2?' move':' moves')+(r.issues.length?' · Check':'')])]
+  const selector='<select id="rawselect" aria-label="Choose estimated game" '+(!ranges.length?'disabled':'')+'>'+opts(choices,-1)+'<option value="manual" disabled>Manual range</option></select>'
+  modal('Board recording','<div class="rawgrid"><div id="rawboard" class="board"></div><div class="stack"><div class="spread" id="rawlabel"></div><div class="row">'+icon('frameprev','chevron-left','Previous frame')+icon('framenext','chevron-right','Next frame')+cmd('setup','Next setup')+icon('rotate','repeat-2','Rotate raw board')+'</div>'+selector+'<div class="row">'+cmd('first','Mark start')+cmd('last','Mark end')+'</div><b id="rawspan"></b>'+drop('rawturn','Turn at start',[['w','White'],['b','Black']],'w')+'<small>For a midgame start, orient White at the bottom. Castling and en passant rights are unknown and omitted.</small></div></div>'+
+   '<div class="spread bandlabel"><b>'+ranges.length+' estimated game'+(ranges.length===1?'':'s')+'</b><span id="rawstatus"></span></div>'+track('raw',seq.length,ranges)+
+   '<small class="bandhelp">'+(ranges.length?'Select a colored section to edit one game. Gray gaps are unassigned. Amber stripes mark scores to check.':'No clear game boundaries. Mark a start and end manually.')+'</small>',
+   cmd('raw','Other file')+button('tl-clip',page==='timeline'?'Append range':'Edit range','arrow-right','primary','id="rawclip"'),true)
   $('rawrange').oninput=e=>{raw.p=+e.target.value;rawPaint()}
-  rawPaint()
+  $('rawselect').onchange=e=>selectEstimate(+e.target.value)
+  selectEstimate(-1)
  }
  function customFen(){
   const fr=raw.frames[raw.first]
@@ -142,8 +197,9 @@ const Timeline=(()=>{
    if(a==='selected')return await load([...selected].sort((x,y)=>x-y))
    if(a==='raw')return await filesDialog()
    if(a==='frames')return await frames()
+   if(a==='estimate')return selectEstimate(+v)
    if(['first','last','frameprev','framenext','setup','rotate'].includes(a)){
-    if(a==='first'||a==='last')raw[a]=raw.p
+    if(a==='first'||a==='last'){raw[a]=raw.p;raw.estimated=false;if(a==='first')raw.inferredStart=false}
     if(a==='frameprev')raw.p=Math.max(0,raw.p-1)
     if(a==='framenext')raw.p=Math.min(raw.frames.length-1,raw.p+1)
     if(a==='rotate')raw.flip=!raw.flip
@@ -157,8 +213,8 @@ const Timeline=(()=>{
    if(['range','append','clip'].includes(a)){
     let extra
     if(a==='clip'){
-     const {name,first,last,flip}=raw
-     extra=await api('timeline-clip',{name,first,last,flip,fen:customFen()})
+     const {name,first,last,flip,estimated}=raw
+     extra=await api('timeline-clip',{name,first,last,flip,estimated,inferred:raw.inferredStart,fen:estimated||raw.inferredStart?'':customFen()})
     }else{
      const ids=list.filter(r=>!r.trash&&r.count&&r.id>=+val('cutfrom')&&r.id<=+val('cutto')).map(r=>r.id).reverse()
      if(!ids.length)throw Error('Choose the earlier game first.')
