@@ -4,7 +4,13 @@ const button=(a,l,k='',c='',p='')=>'<button class="btn '+c+'" data-act="'+a+'" '
 const field=(id,l,v='',p='')=>'<label>'+l+'<input id="'+id+'" value="'+esc(v)+'" placeholder="'+esc(p)+'"></label>';
 const opts=(arr,v)=>arr.map(([id,t])=>'<option value="'+esc(id)+'" '+(v==id?'selected':'')+'>'+esc(t)+'</option>').join('');
 const drop=(id,l,arr,v)=>'<label>'+l+'<select id="'+id+'">'+opts(arr,v)+'</select></label>';
-const hdr=()=>list.find(x=>x.id==game?.id),title=(h,c)=>h[c]&&h[c]!='?'?h[c]:c,day=d=>/^\d{4}\.\?\?\.\?\?$/.test(d)?d.slice(0,4):!d||d.includes('?')?'Undated':new Date(d.replaceAll('.','-')+'T12:00').toLocaleDateString('en-US',{year:'numeric',month:'short',day:'numeric'}),result=r=>({'1-0':'1–0','0-1':'0–1','1/2-1/2':'½–½'}[r]||'Open');
+// Calendar dates are local labels. Avoid a timezone conversion or a locale-dependent format.
+const isoDate=d=>(d||'').replaceAll('.','-')
+const dateInput=d=>!d||d==='?'||isoDate(d)==='????-??-??'?'':isoDate(d)
+const day=d=>dateInput(d).replace(/(-\?\?){1,2}$/,'')||'Undated'
+const dateField=d=>field('Date','Date (YYYY-MM-DD)',dateInput(d),'YYYY-MM-DD')
+const dateKey=h=>(isoDate(h.Date)+(h.Time||'')).replaceAll('?','0')
+const hdr=()=>list.find(x=>x.id==game?.id),title=(h,c)=>h[c]&&h[c]!='?'?h[c]:c,result=r=>({'1-0':'1–0','0-1':'0–1','1/2-1/2':'½–½'}[r]||'Open');
 const nag=['','!','?','!!','??','!?','?!'],results=[['*','Unfinished'],['1-0','White wins'],['0-1','Black wins'],['1/2-1/2','Draw']];
 const token=document.querySelector('meta[name=relay]').content;
 let prefs={},recentTimer
@@ -237,9 +243,9 @@ function library(which='all',f=''){
  $('sort').onchange=()=>{sort=val('sort');drawList()};drawList()
 }
 function drawList(){
- visible=list.filter(o=>(filter==='trash'?o.trash:!o.trash)&&({all:1,trash:1,favorites:o.star,attention:o.review,folder:o.collection===folder})[filter]&&(!filterResult||o.h.Result==filterResult)&&[...Object.values(o.h),o.first,o.source,o.collection].join(' ').toLowerCase().includes(search))
+ visible=list.filter(o=>(filter==='trash'?o.trash:!o.trash)&&({all:1,trash:1,favorites:o.star,attention:o.review,folder:o.collection===folder})[filter]&&(!filterResult||o.h.Result==filterResult)&&[...Object.values(o.h),isoDate(o.h.Date),isoDate(o.h.Date).replaceAll('-','.'),o.first,o.source,o.collection].join(' ').toLowerCase().includes(search))
  if(sort==='length')visible.sort((a,b)=>b.count-a.count)
- if(sort==='date')visible.sort((a,b)=>((b.h.Date||'')+(b.h.Time||'')).replaceAll('?','0').localeCompare(((a.h.Date||'')+(a.h.Time||'')).replaceAll('?','0')))
+ if(sort==='date')visible.sort((a,b)=>dateKey(b.h).localeCompare(dateKey(a.h)))
  const visibleIds=new Set(visible.map(v=>v.id));selected=new Set([...selected].filter(v=>visibleIds.has(v)))
  html('selectbar','<div class="spread selectbar"><small>'+(selected.size?selected.size+' selected':visible.length+(visible.length===1?' game':' games'))+'</small><div class="row wrap">'+(selected.size?(filter==='trash'?button('recover','Restore','archive','slim'):button('tl-selected','Edit session','layers','slim')+button('tabselected','Chess.com tabs','arrow-up-right','primary slim','title="One tab per selected game. Moves only, no names. Links may stay in history."')+button('sendselected','Review','arrow-up-right','slim')+button('organize','Collect','folder-plus','slim')+button('remove','Trash','trash','slim')):'')+button('bulkexport',selected.size?'Export':'Export all','download','slim',visible.length?'':'disabled')+'</div></div>')
  html('entries',visible.length?'<label class="checkrow allcards"><input type="checkbox" id="selectall" '+(selected.size===visible.length?'checked':'')+'>Select all</label>'+gameCards(visible,true):'<div class="empty">'+ico('library')+'<p>No games match this view.</p>'+button('import','Import games','upload')+'</div>')
@@ -247,7 +253,7 @@ function drawList(){
 }
 function headerForm(){
  let o=hdr(),h=o.h
- modal('Edit game','<div class="grid2">'+['White','Black','WhiteElo','BlackElo','Event','Site','Date','Round','TimeControl','Termination'].map(k=>field(k,k==='Date'?'Date (YYYY.MM.DD)':k.replace('Elo',' rating').replace('Control',' control'),h[k]==='?'?'':h[k])).join('')+drop('Result','Result',results,h.Result)+field('collection','Collection',o.collection)+'</div>',button('swap','Swap players','arrow-up-down')+button('saveheaders','Save game','check','primary'))
+ modal('Edit game','<div class="grid2">'+['White','Black','WhiteElo','BlackElo','Event','Site','Date','Round','TimeControl','Termination'].map(k=>k==='Date'?dateField(h.Date):field(k,k.replace('Elo',' rating').replace('Control',' control'),h[k]==='?'?'':h[k])).join('')+drop('Result','Result',results,h.Result)+field('collection','Collection',o.collection)+'</div>',button('swap','Swap players','arrow-up-down')+button('saveheaders','Save game','check','primary'))
 }
 function gameMenu(){
  let items=[['trial','Try a line','layers'],['resume','Continue on board','radio'],['note','Annotate this move','notebook-pen'],['trim','End the score here','flag'],['editpgn','Edit PGN and variations','file-text'],['copyfen','Copy position as FEN','copy'],['copypgn','Copy PGN','copy'],['original','Export original PGN','download'],['organize','Move to collection','folder-plus'],['undo','Undo last score edit','undo-2'],['restore','Restore original score','rotate-ccw'],[hdr().trash?'recover':'remove',hdr().trash?'Restore from trash':'Move to trash','trash']]

@@ -161,7 +161,7 @@ function outPGN(){return needsNames?preview.named:preview.anonymous}
 function finishEdit(){
  const h=recording.h
  modal('Game details','<div class="stack"><div class="grid2">'+field('White','White',nameOrBlank(h.White),'White')+field('Black','Black',nameOrBlank(h.Black),'Black')+'</div><div class="row wrap">'+button('reverse','Swap colors','arrow-up-down','slim')+(index?button('rematch','Reverse previous pair','repeat-2','slim'):'')+'</div>'+
- drop('Result','Result',results,h.Result)+'<label>Collection on this Mac<input id="localgroup" list="suggestions" maxlength="80" value="'+esc(recording.collection)+'" placeholder="Optional"><datalist id="suggestions">'+folders().map(v=>'<option value="'+esc(v)+'">').join('')+'</datalist></label></div>',button('backfinish','Cancel')+button('updategame','Save details','check','primary'))
+ dateField(h.Date)+drop('Result','Result',results,h.Result)+'<label>Collection on this Mac<input id="localgroup" list="suggestions" maxlength="80" value="'+esc(recording.collection)+'" placeholder="Optional"><datalist id="suggestions">'+folders().map(v=>'<option value="'+esc(v)+'">').join('')+'</datalist></label></div>',button('backfinish','Cancel')+button('updategame','Save details','check','primary'))
 }
 function chessURL(value){
  try{const u=new URL(value)
@@ -274,7 +274,7 @@ async function sendAction(a,el,i,v){
  }
  case 'updategame':{
   const r=recording
-  await api('edit',{id:r.id,rev:r.rev,op:'headers',headers:{White:val('White'),Black:val('Black'),Result:val('Result')},folder:val('localgroup')})
+  await api('edit',{id:r.id,rev:r.rev,op:'headers',headers:{White:val('White'),Black:val('Black'),Date:val('Date'),Result:val('Result')},folder:val('localgroup')})
   await refresh()
   if(page==='review'&&game?.id===r.id)await openGame(r.id,at)
   if(page==='library')drawList()

@@ -40,7 +40,8 @@ Leave **Record automatically** checked to remember that port after Relay verifie
 *The live recording screenshots use a simulated DGT serial port. The other examples use the Opera Game and sample club positions.*
 
 - **Start** with all pieces in the initial position. Relay detects rotation and standard or Chess960 setups. Check the first move in the activity log. Castle king first.
-- **Finish** with checkmate or place the kings on the four central squares. Two light squares mean White won, two dark squares mean Black won, and mixed colors indicate a draw. You can enter the result afterward.
+- **Finish** with checkmate or place the kings on the four central squares. Two light squares mean White won, two dark squares mean Black won, and mixed colors indicate a draw. For a resignation, you can also use **Edit → Result** on the saved game and select the winner. In the full editor, **Termination** lets you describe how the game ended.
+- **Dates** appear as YYYY-MM-DD on recordings and in the game editors. Search accepts either hyphens or dots. PGN files use YYYY.MM.DD. Clear the date to mark a game undated.
 - **Play again** by resetting the pieces. Open **••• → Swap players for next game** before the reset if you switch sides.
 - **Stop & save** ends the session. Relay keeps a running PGN copy and a log of changed positions on disk. The app requests that macOS stay awake during recording. Keep the lid open.
 

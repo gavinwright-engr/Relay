@@ -64,6 +64,7 @@ def ingest(games,source):
             def match(r):
                 if source in ('Board memory','LiveChess','Capture log'):return True
                 h=json.loads(r['summary'])['h']
+                h['Date']=pgn_date(h.get('Date',''))
                 return all(g.headers.get(k,'?') in ('?','????.??.??','') or h.get(k)==g.headers.get(k) for k in ['White','Black','Date','Round','Event','Time'])
             found=[r for r in rows if match(r)]
             if len(found)>=seen[key]:
@@ -93,7 +94,7 @@ def details(i):
         b.push(node.move)
         line.append(dict(boarddata(b),uci=uci,san=san,comment=node.comment,clock=node.clock(),nags=sorted(node.nags),alternatives=alternatives))
     for item in line:item['eval']=values.get(item['fen'])
-    return dict(id=i,states=line,pgn=r['pgn'],original=r['original'],rev=r['rev'],edits=db.execute('select count(*) from edits where id=?',(i,)).fetchone()[0],variant=b.chess960)
+    return dict(id=i,states=line,pgn=export_dates(r['pgn']),original=r['original'],rev=r['rev'],edits=db.execute('select count(*) from edits where id=?',(i,)).fetchone()[0],variant=b.chess960)
 def edit(d):
     i=d['id'];r=get(i)
     if capture.active and capture.gid==i:raise ValueError('Stop recording before changing this score.')
@@ -108,6 +109,16 @@ def edit(d):
     elif op=='headers':
         for k,v in d['headers'].items():
             if k in ['White','Black','Date','Round','Event','Site','WhiteElo','BlackElo','Result','TimeControl','Termination']:
+                if k=='Date':
+                    v=pgn_date(v.strip())
+                    previous=g.headers.get('Date','')
+                    if not v or v=='?':v='????.??.??'
+                    if v!=previous:
+                        try:
+                            if not re.fullmatch(r'[\d?]{4}\.[\d?]{2}\.[\d?]{2}',v):raise ValueError
+                            if '?' not in v:dt.date.fromisoformat(v.replace('.','-'))
+                        except ValueError:
+                            raise ValueError('Enter a valid date as YYYY-MM-DD or leave it blank.') from None
                 if k=='Result' and v not in ('*','1-0','0-1','1/2-1/2'):raise ValueError('Invalid result')
                 g.headers[k]=re.sub(r'[\r\n"\\]','',v.strip())[:160] or ('????.??.??' if k=='Date' else '?')
         with db:db.execute('update games set collection=? where id=?',(d.get('folder','').strip()[:80],i))
@@ -220,7 +231,7 @@ def replay_day(date):
                 print('Kept saved games. Could not replay',path.name,str(ex))
     for item in reversed(listing()):
         if (not item['trash'] and item['count'] and item['source']=='Live USB / BT'
-            and item['h'].get('Date')==day.strftime('%Y.%m.%d')):ids.append(item['id'])
+            and pgn_date(item['h'].get('Date',''))==day.strftime('%Y.%m.%d')):ids.append(item['id'])
     return list(dict.fromkeys(ids))
 
 class Capture:
@@ -579,7 +590,7 @@ def api(k,d):
         i=d.get('id')
         if k=='game':return details(i)
         if k=='edit':return edit(d)
-        if k=='export':return '\n\n'.join(get(n)['pgn'] for n in d['ids'])+'\n'
+        if k=='export':return '\n\n'.join(export_dates(get(n)['pgn']) for n in d['ids'])+'\n'
         if k=='score':
             with db:db.execute('insert or replace into analysis values(?,?,?)',(i,d['fen'],json.dumps(d['score'])))
             return {}

@@ -26,6 +26,28 @@ class ExportTests(unittest.TestCase):
         with patch.object(r, 'studies', self.api):
             self.assertFalse(r.api('li-status', {})['user'])
 
+    def test_calendar_dates(self):
+        def change(value):
+            return r.api('edit',dict(id=self.i,rev=r.get(self.i)['rev'],op='headers',headers={'Date':value}))
+        self.assertIn('[Date "2024.02.29"]',change('2024-02-29')['pgn'])
+        with self.assertRaisesRegex(ValueError,'YYYY-MM-DD'):
+            change('2025-02-29')
+        self.assertIn('[Date "2024.03.01"]',change('2024.03.01')['pgn'])
+        self.assertIn('[Date "????.??.??"]',change('')['pgn'])
+        self.assertIn('[Date "2024.??.??"]',change('2024-??-??')['pgn'])
+
+    def test_old_dates_export_without_rewriting_original(self):
+        row=r.get(self.i)
+        body=row['pgn'].replace('2024.06.01','2024-06-01').replace('Secret','2024-06-01')
+        with r.db:
+            r.db.execute('update games set pgn=?,original=? where id=?',(body,body,self.i))
+        game=r.details(self.i)
+        self.assertEqual(game['original'],body)
+        self.assertEqual(game['pgn'],r.api('export',{'ids':[self.i]}).rstrip())
+        self.assertEqual(game['pgn'],body.replace('2024-06-01','2024.06.01',1))
+        self.assertEqual(next(r.readpgn(body)).headers['Date'],'2024.06.01')
+        self.assertEqual(r.get(self.i)['pgn'],body)
+
     def test_export_allowlist(self):
         for text in self.scores.values():
             for private in ('Secret', 'Home', 'Evening', '2024', 'Private', 'c5'):

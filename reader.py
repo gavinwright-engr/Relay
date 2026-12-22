@@ -66,6 +66,19 @@ def makegame(b,headers,times=()):
     for node,tm in zip(game.mainline(),times):
         if tm is not None:node.set_clock(tm)
     return game
+def pgn_date(value):
+    """Normalize ISO calendar dates, including partially known PGN components."""
+    if re.fullmatch(r'[\d?]{4}-[\d?]{2}-[\d?]{2}',value):
+        return value.replace('-','.')
+    return value
+
+def export_dates(body):
+    # Older library entries may have an ISO Date. Leave movetext and originals untouched.
+    headers,sep,moves=body.partition('\n\n')
+    headers=re.sub(r'(?m)^\[Date "([\d?]{4}-[\d?]{2}-[\d?]{2})"\]$',
+                   lambda m:'[Date "'+pgn_date(m[1])+'"]',headers)
+    return headers+sep+moves
+
 def readpgn(src):
     st=io.StringIO(src.lstrip('\ufeff').replace('\r\n','\n'))
     while True:
@@ -73,6 +86,7 @@ def readpgn(src):
         if g is None:break
         if g.errors:raise ValueError('Invalid PGN near game '+str(g.headers.get('Round','?'))+' · '+str(g.errors[0]))
         if not g.board().is_valid():raise ValueError('Invalid starting position')
+        g.headers["Date"]=pgn_date(g.headers["Date"])
         yield g
 def fingerprint(g):
     return (g.board().fen(),tuple(m.uci() for m in g.mainline_moves()))

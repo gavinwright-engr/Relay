@@ -35,3 +35,16 @@ async function run(){
   assert.equal(vm.runInContext('memoryIds({imported:[4],previous:[2,3]}).join()',env),'4')
 }
 run().catch(error => {console.error(error); process.exitCode=1})
+
+const dates=vm.createContext({
+  document:{querySelector:()=>({}),getElementById:()=>({}),addEventListener(){}},
+  window:{addEventListener(){}}
+})
+vm.runInContext(fs.readFileSync(path.join(__dirname,'../web/app.js'),'utf8').replace(/^init\(\)$/m,''),dates)
+for(const [source,expected] of [['2024.02.29','2024-02-29'],['2024-02-29','2024-02-29'],
+    ['2024.??.??','2024'],['2024.08.??','2024-08'],['????.??.??','Undated'],['','Undated']]){
+  dates.value=source
+  assert.equal(vm.runInContext('day(value)',dates),expected)
+}
+assert.match(vm.runInContext("dateField('2024.02.29')",dates),/value="2024-02-29"/)
+assert.ok(vm.runInContext("dateKey({Date:'2024-03-01'})>dateKey({Date:'2024.02.29'})",dates))

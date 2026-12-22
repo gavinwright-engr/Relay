@@ -6,7 +6,7 @@ import sys
 import tempfile
 import zipfile
 from urllib.parse import quote, unquote
-from reader import chess, readpgn, fingerprint
+from reader import chess, readpgn, fingerprint, export_dates
 
 ANALYSIS = 'https://www.chess.com/analysis?pgn='
 
@@ -77,7 +77,7 @@ def package(directory, rows):
     with zipfile.ZipFile(staging, 'x', zipfile.ZIP_DEFLATED) as archive:
         for row in rows:
             name = 'Game-%04d.pgn' % row['id']
-            body = row['pgn'].rstrip()+'\n'
+            body = export_dates(row['pgn']).rstrip()+'\n'
             if 'summary' in row.keys():
                 # Include verified timestamps recovered from pre-upgrade sensor logs.
                 headers = json.loads(row['summary'])['h']
@@ -92,7 +92,7 @@ def package(directory, rows):
         for name,row in zip(archive.namelist(), rows):
             body = archive.read(name).decode('utf8')
             games = list(readpgn(body))
-            if len(games)!=1 or not body.strip().endswith(row['pgn'].strip()) or fingerprint(games[0])!=fingerprint(next(readpgn(row['pgn']))):
+            if len(games)!=1 or not body.strip().endswith(export_dates(row['pgn']).strip()) or fingerprint(games[0])!=fingerprint(next(readpgn(row['pgn']))):
                 raise ValueError('Could not verify '+name)
     staging.replace(output)
     return output
