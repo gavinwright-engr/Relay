@@ -33,7 +33,7 @@ function gameCards(rows,selectable=false){
 function sessionBar(ids){
  if(!ids.length)return ''
  return '<section class="sessionbar"><div><strong>Last session · '+ids.length+(ids.length===1?' game':' games')+'</strong><small>One tab per game · Moves may stay in browser history · No names</small></div><div class="row wrap">'+
-  ib('packet','download','Show individual PGNs and ZIP in Finder')+button('tabs','Open in Chess.com','arrow-up-right','primary slim')+'</div></section>'
+  button('tl-session','Edit session','layers','slim')+ib('packet','download','Show individual PGNs and ZIP in Finder')+button('tabs','Open in Chess.com','arrow-up-right','primary slim')+'</div></section>'
 }
 async function launchTabs(ids,el){
  if(el.disabled||!ids.length)return
@@ -46,7 +46,7 @@ async function launchTabs(ids,el){
 
 function home(){
  go('home')
- html('view','<div class="desk"><section id="dock"></section><div id="lastsession"></div><div class="spread sectionhead"><h2>Recordings</h2>'+button('lib','All games','chevron-right','slim')+'</div><div id="recent"></div></div>')
+ html('view','<div class="desk"><section id="dock"></section><div id="lastsession"></div><div class="spread sectionhead"><h2>Recordings</h2><div class="row">'+button('tl-choose','Timeline','layers','slim')+button('lib','All games','chevron-right','slim')+'</div></div><div id="recent"></div></div>')
  drawHome()
 }
 function drawHome(){

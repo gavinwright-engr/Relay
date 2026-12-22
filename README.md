@@ -50,6 +50,28 @@ With Relay installed, run `/usr/bin/python3 -I -B mac/live.py` from the reposito
 
 Each run makes a separate folder in `~/Library/Application Support/Wrightec Relay/Individual games/` with one PGN for each nonempty game outside Trash. These private snapshots include any saved names and notes. New moves continue to save in **Recorded games**. Reset to the full starting position between games. This command never stops an ongoing recording or clears the board.
 
+## Edit a session
+
+**Recordings → Timeline** opens a continuous view across a range of game numbers, including undated scores. Use **Edit session** for the last session or select individual entries in **All games**. The usual recording and export flow stays available without opening the editor.
+
+![One continuous timeline with a board, move list and game boundaries](docs/images/timeline.png)
+
+- Use the slider or arrow keys to step through moves. Small ticks mark the start of each game.
+- Choose **Split here** after the last move of a game. Start the next section from the standard setup or the current position. **Join previous** removes a boundary and checks the combined moves.
+- For a correction, select the move, choose **Change move**, then click the piece and destination. **Insert** adds a move after the selected position. The later moves stay in the list. Repair or delete any illegal continuation before saving.
+- **Exclude game** leaves a section out of this session. The trim icon removes the rest of the current section from the draft. Undo and redo are available until you save or leave.
+- **Save session** keeps originals and creates separate library entries for changed lines, with a local ZIP. It reuses unchanged source games. Check the result and player names on edited sections. The Home screen offers a separate Chess.com tab for each saved game. Edits are in memory until saved.
+
+### Inspect the sensor log
+
+Choose **Timeline → Board recording** or use the activity icon in the editor. Step through the raw board changes, including temporary positions while pieces are in hand. Use **Next setup**, **Mark start** and **Mark end**, then edit the range or append it to the current draft. Only legal moves can become PGN. Unmatched positions stay in the original capture.
+
+![Raw board recording with range controls](docs/images/recording.png)
+
+A midgame start needs the correct side to move, with White at the bottom. The app assumes no castling or en passant rights for a midgame start. Memory file times indicate download time. A PGN alone cannot recover sensor changes.
+
+To update an existing installation with the board disconnected, run `/usr/bin/python3 -IB mac/update.py --app-only` from a trusted checkout. The updater makes a local database backup before installation.
+
 ## Review online
 
 **Stop & save** shows one board per game. Gold marks the last saved move. Click a board to open its final position. **Check score** marks uncertain moves or boundaries. Relay replays the log after play. If a standard reset was missed, it looks for a fresh opening position followed by a legal continuation. It keeps the original recording. Board memory without a date stays undated.

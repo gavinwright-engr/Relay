@@ -123,7 +123,7 @@ async function openGame(id,where,keep=false){
  at=Math.max(0,Math.min(g.states.length-1,where??g.states.length-1))
  if(!keep)tab='Moves'
  go('review');let o=hdr();if(!o)return library()
- header('Game review',day(o.h.Date)+'   ·   '+o.count+(o.count===1?' half-move':' half-moves'),button('export','Export PGN','download')+button('send','Review online','arrow-up-right','primary','aria-label="Review online"'))
+ header('Game review',day(o.h.Date)+'   ·   '+o.count+(o.count===1?' half-move':' half-moves'),ib('tl-one','layers','Edit as session')+button('export','Export PGN','download')+button('send','Review online','arrow-up-right','primary','aria-label="Review online"'))
  html('view','<div class="workspace"><div class="stage" id="stage"><div id="above"></div><div class="board" id="chess"></div><div id="below"></div><div id="controls" class="controls"></div></div><div class="panel review" id="review"><div class="panelhead" id="panelhead"></div><div class="tabs" id="tabs"></div><div id="notation"></div><div id="engine"></div></div></div>')
  remember();paint();layout();showTab();requestAnimationFrame(()=>{layout();scrollPly()})
 }
@@ -241,7 +241,7 @@ function drawList(){
  if(sort==='length')visible.sort((a,b)=>b.count-a.count)
  if(sort==='date')visible.sort((a,b)=>((b.h.Date||'')+(b.h.Time||'')).replaceAll('?','0').localeCompare(((a.h.Date||'')+(a.h.Time||'')).replaceAll('?','0')))
  const visibleIds=new Set(visible.map(v=>v.id));selected=new Set([...selected].filter(v=>visibleIds.has(v)))
- html('selectbar','<div class="spread selectbar"><small>'+(selected.size?selected.size+' selected':visible.length+(visible.length===1?' game':' games'))+'</small><div class="row wrap">'+(selected.size?(filter==='trash'?button('recover','Restore','archive','slim'):button('tabselected','Chess.com tabs','arrow-up-right','primary slim','title="One tab per selected game. Moves only, no names. Links may stay in history."')+button('sendselected','Review','arrow-up-right','slim')+button('organize','Collect','folder-plus','slim')+button('remove','Trash','trash','slim')):'')+button('bulkexport',selected.size?'Export':'Export all','download','slim',visible.length?'':'disabled')+'</div></div>')
+ html('selectbar','<div class="spread selectbar"><small>'+(selected.size?selected.size+' selected':visible.length+(visible.length===1?' game':' games'))+'</small><div class="row wrap">'+(selected.size?(filter==='trash'?button('recover','Restore','archive','slim'):button('tl-selected','Edit session','layers','slim')+button('tabselected','Chess.com tabs','arrow-up-right','primary slim','title="One tab per selected game. Moves only, no names. Links may stay in history."')+button('sendselected','Review','arrow-up-right','slim')+button('organize','Collect','folder-plus','slim')+button('remove','Trash','trash','slim')):'')+button('bulkexport',selected.size?'Export':'Export all','download','slim',visible.length?'':'disabled')+'</div></div>')
  html('entries',visible.length?'<label class="checkrow allcards"><input type="checkbox" id="selectall" '+(selected.size===visible.length?'checked':'')+'>Select all</label>'+gameCards(visible,true):'<div class="empty">'+ico('library')+'<p>No games match this view.</p>'+button('import','Import games','upload')+'</div>')
  if($('selectall'))$('selectall').onchange=e=>{selected=new Set(e.target.checked?visible.map(x=>x.id):[]);drawList()}
 }
@@ -341,6 +341,7 @@ function help(){
 }
 async function act(a,el){
  let i=Number(el?.closest('[data-id]')?.dataset.id),v=el?.dataset.value
+ if(a.startsWith('tl-'))return Timeline.action(a.slice(3),v)
  if(a.startsWith('folder-'))return library('folder',folders()[+a.slice(7)])
  switch(a){
  case 'menu':document.body.classList.toggle('menu');break
@@ -427,6 +428,7 @@ async function act(a,el){
 document.addEventListener('click',e=>{
  let b=e.target.closest('[data-act]'),s=e.target.closest('[data-square]'),p=e.target.closest('[data-ply]'),id=e.target.closest('[data-id]')
  if(b)act(b.dataset.act,b).catch(fail)
+ else if(s&&s.closest('#cutboard'))Timeline.square(s.dataset.square).catch(fail)
  else if(s&&s.closest('#trialboard'))trialClick(s.dataset.square)
  else if(s)chooseSquare(s.dataset.square)
  else if(p)jump(+p.dataset.ply)

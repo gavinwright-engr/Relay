@@ -100,7 +100,9 @@ def main():
     import argparse
     import datetime
     parser=argparse.ArgumentParser()
-    parser.add_argument('--analysis-date',type=datetime.date.fromisoformat)
+    group=parser.add_mutually_exclusive_group()
+    group.add_argument('--app-only',action='store_true',help='Install without reading the board or opening analysis tabs.')
+    group.add_argument('--analysis-date',type=datetime.date.fromisoformat)
     args=parser.parse_args()
     bundle=None
     home = install.SUPPORT
@@ -128,13 +130,15 @@ def main():
         sys.path.insert(0, str(install.ROOT))
         import relay
         try:
-            ports = [] if args.analysis_date else relay.ports()
+            ports = [] if args.analysis_date or args.app_only else relay.ports()
             port = choose_port(ports, relay.watch.device)
             if port:
                 try:
                     report = recover(relay, port, directory)
                 except (OSError, ValueError, sqlite3.Error) as exc:
                     report = 'Board recovery incomplete. '+str(exc)+' Use Read memory to retry.'
+            elif args.app_only:
+                report='Your games and board memory are unchanged.'
             elif args.analysis_date:
                 ids=relay.replay_day(args.analysis_date.isoformat())
                 bundle=relay.finish_session(ids,directory)

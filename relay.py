@@ -6,6 +6,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 from reader import *
 from online import Studies
 import sessions
+import timeline
 import mimetypes, secrets, shutil, sqlite3, os, time, threading, subprocess, base64, zipfile, hashlib
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from urllib.parse import urlsplit
@@ -496,7 +497,34 @@ def review_api(k, d):
             db.execute('INSERT INTO chapters VALUES (?,?,?,?,?)', (*key,link))
         return dict(url=link, existing=False)
 
+def timeline_api(k,d):
+    if k=='timeline-recordings':
+        return timeline.recordings(RAW)
+    if k in ('timeline-frames','timeline-clip'):
+        rows=timeline.samples(RAW,d['name'])
+        if k=='timeline-frames':
+            return [dict(board=s,time=t,setup=timeline.setup(s)) for s,t,_,_ in rows]
+        return timeline.clip(rows,d['first'],d['last'],d.get('fen'),d.get('flip',False))
+    with lock:
+        if k=='timeline-load':
+            rows=session_rows(d['ids'])
+            return [timeline.section(next(readpgn(r['pgn'])),r['id'],r['rev']) for r in rows]
+        if k=='timeline-preview':
+            return timeline.build(d['parts'],get)[1]
+        if k!='timeline-save':
+            raise ValueError('Unknown timeline action.')
+        if capture.active:
+            raise ValueError('Finish recording before saving edits.')
+        ids=timeline.store(d['parts'],get,db,pgn,short,digest,stamp)
+        rows=[get(i) for i in ids]
+    try:
+        sessions.package(HOME/'Sessions'/stamp()[:10],rows)
+        return dict(ids=ids)
+    except (ValueError,OSError) as ex:
+        return dict(ids=ids,warning='Games saved. ZIP export failed. '+str(ex))
+
 def api(k,d):
+    if k.startswith('timeline-'):return timeline_api(k,d)
     if k=='share' or k.startswith('li-'):return review_api(k,d)
     if k=='tabs':
         rows=session_rows(d['ids'])
