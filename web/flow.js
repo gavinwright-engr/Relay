@@ -6,19 +6,61 @@ const nameOrBlank = v => !v||v==='?'?'':v
 function topbar(actions){
  html('top','<button class="wordmark row" data-act="home"><img alt="" src="/mark.svg" width="32">Relay</button><div class="row">'+actions+'</div>')
 }
+function gameCards(rows,selectable=false){
+ return '<div class="scoregrid '+(rows.length===2?'pair':'')+'">'+rows.map(r=>{
+  const h=r.h,last=r.uci||'',from=last.slice(0,2),to=last.slice(2,4)
+  const stamp=[day(h.Date),h.FirstMoveAt?.slice(11,19)||h.Time].filter(Boolean).join(' · ')
+  const end=h.LastMoveAt?.slice(11,19)
+  const time=stamp+(end?' – '+end:'')
+  const text=r.label||'Initial position'
+  const controls=selectable?'<input aria-label="Select game '+r.id+'" type="checkbox" data-check="'+r.id+'" '+(selected.has(r.id)?'checked':'')+'>':''
+  const flag=r.review?'<span class="verify">Check score</span>':''
+  const arrow=last?'<small>'+esc(from+' → '+to)+'</small>':''
+  const fav=selectable?ib('star','star','Favorite',r.star?'fav on':'fav'):''
+  const action=active&&r.id===live.gid?button('live','Live','radio','slim'):
+   r.trash||!r.count?'':button('send','Review','arrow-up-right','slim')
+  const tiles=Array.from(r.board,(p,i)=>{
+   const name=coord(i),hit=last&&(name===from||name===to)
+   const pc=/[prnbqk]/i.test(p)?'<img loading="lazy" alt="" src="/'+(p===p.toUpperCase()?'w':'b')+p.toLowerCase()+'.svg">':''
+   return '<span class="tile '+((Math.floor(i/8)+i)%2?'shade ':'')+(hit?'played ':'')+(hit&&name===to?'landed':'')+'">'+pc+'</span>'
+  }).join('')
+  return '<article class="scorecard" data-id="'+r.id+'"><div class="row">'+controls+'<strong class="clip grow">'+esc(recordingTitle(r))+'</strong><span class="badge">'+result(h.Result)+'</span>'+fav+'</div>'+
+   '<small class="stamp">'+esc(time)+'</small><button class="diagram" data-act="open" aria-label="'+esc(recordingTitle(r)+' · '+text+' · '+from+' to '+to)+'">'+tiles+'</button>'+
+   '<div class="spread lastrow"><b>'+esc(text)+'</b>'+arrow+'<span class="grow"></span>'+flag+'</div>'+
+   '<div class="spread"><small class="clip">'+esc([Math.ceil(r.count/2)+' moves',r.collection].filter(Boolean).join(' · '))+'</small>'+action+'</div></article>'
+ }).join('')+'</div>'
+}
+function sessionBar(ids){
+ if(!ids.length)return ''
+ return '<section class="sessionbar"><div><strong>Last session · '+ids.length+(ids.length===1?' game':' games')+'</strong><small>One tab per game · Moves may stay in browser history · No names</small></div><div class="row wrap">'+
+  ib('packet','download','Show individual PGNs and ZIP in Finder')+button('tabs','Open in Chess.com','arrow-up-right','primary slim')+'</div></section>'
+}
+async function launchTabs(ids,el){
+ if(el.disabled||!ids.length)return
+ el.disabled=true
+ try{
+  const result=await api('tabs',{ids})
+  toast('Sent '+result.count+(result.count===1?' game':' games')+' to '+result.browser)
+ }finally{el.disabled=false}
+}
+
 function home(){
  go('home')
- html('view','<div class="desk"><section id="dock"></section><div class="spread sectionhead"><h2>Recordings</h2>'+button('lib','All games','chevron-right','slim')+'</div><div id="recent"></div></div>')
+ html('view','<div class="desk"><section id="dock"></section><div id="lastsession"></div><div class="spread sectionhead"><h2>Recordings</h2>'+button('lib','All games','chevron-right','slim')+'</div><div id="recent"></div></div>')
  drawHome()
 }
 function drawHome(){
  if(page!=='home')return
  topbar((active?button('live','View live board','radio','primary','aria-label="View live board"'):ib('import','upload','Import games'))+ib('prefs','settings-2','Settings'))
- const recent=list.filter(r=>!r.trash).slice(0,8)
+ const ids=active?[]:cleanBatch(prefs.lastSession||[])
+ const recent=ids.map(id=>list.find(r=>r.id===id))
+ const older=list.filter(r=>!r.trash&&!ids.includes(r.id)).slice(0,Math.max(0,9-ids.length))
+ $('dock').classList.toggle('compact',!!ids.length)
+ html('lastsession',sessionBar(ids))
  let status=active?(live.memoryOnly?'Reading board memory…':live.status==='Recording'?'Recording in progress':'Connecting to board…'):live.error?'Board disconnected':prefs.autoDevice?'Waiting for your board':'Ready to play'
  let note=active?(live.notice||'Watching for moves.'):live.error|| (prefs.autoDevice?'Plug it in to record automatically, or download games you played earlier.':'Record live over USB or Bluetooth, or download earlier games from the board.')
  html('dock','<div class="dockart" aria-hidden="true"><img src="/wn.svg"></div><div class="docktext"><h1>'+esc(status)+'</h1><p>'+esc(note)+'</p><div class="row wrap">'+(active?button('live','View live board','radio','primary'):button('connect','Record live','radio','primary')+button('read','Read memory','download'))+'</div></div>')
- html('recent',recent.length?'<div class="panel">'+recent.map(r=>'<div class="savedrow" data-id="'+r.id+'"><button class="savedname clip" data-act="open"><strong>'+esc(recordingTitle(r))+'</strong><small class="clip">'+esc([day(r.h.Date),r.h.Time,r.collection,Math.ceil(r.count/2)+' moves'].filter(Boolean).join('  ·  '))+'</small></button>'+(r.review?'<span class="warning" title="Check the score">'+ico('flag')+'</span>':'')+'<span class="badge">'+result(r.h.Result)+'</span>'+(active&&r.id===live.gid?button('live','Live','radio','slim'):button(r.count?'send':'open',r.count?'Review':'Open',r.count?'arrow-up-right':'chevron-right','slim'))+'</div>').join('')+'</div>':'<div class="panel zerostate"><strong>Your games will appear here.</strong><small>Already have a game?</small>'+button('import','Import PGN','upload','slim')+'</div>')
+ html('recent',recent.length||older.length?gameCards(recent)+(recent.length&&older.length?'<h3 class="past">Earlier games</h3>':'')+gameCards(older):'<div class="panel zerostate"><strong>Your games will appear here.</strong><small>Already have a game?</small>'+button('import','Import PGN','upload','slim')+'</div>')
 }
 function livePage(){
  go('live')
@@ -28,7 +70,7 @@ function livePage(){
 }
 function liveDraw(){
  if(page!=='live')return
- let l=live,rev=liveFlip!==!!l.flip,st={board:l.board||'rnbqkbnrpppppppp................................PPPPPPPPRNBQKBNR'}
+ let l=live,rev=liveFlip!==!!l.flip,st={uci:l.uci,board:l.board||'rnbqkbnrpppppppp................................PPPPPPPPRNBQKBNR'}
  const isLive=active&&l.status==='Recording'
  html('chess',board(st,rev,'',false))
  html('above',player(liveFlip,st,l.clock?.[rev?0:1],liveLabels))
@@ -82,7 +124,7 @@ async function sessionSaved(l){
   home();toast('Already up to date · '+l.previous.length+' previously saved');return
  }
  if(!ids.length||l.error){livePage();return}
- home();await finishGames(ids)
+ home()
 }
 let batch=[],index=0,recording,preview,site='chess',li={},lastStudy='',watchLogin,needsNames=false
 const cleanBatch=ids=>[...new Set(ids)].filter(i=>list.some(x=>x.id===i&&!x.trash&&x.count))
@@ -212,6 +254,9 @@ function loginWatch(){
 async function sendAction(a,el,i,v){
  switch(a){
  case 'home':close();return home()
+ case 'tabs':return launchTabs(cleanBatch(prefs.lastSession||[]),el)
+ case 'tabselected':return launchTabs(cleanBatch([...selected]),el)
+ case 'packet':return api('packet',{ids:cleanBatch(prefs.lastSession||[])})
  case 'read':return boardDialog(true)
  case 'activity':return activity()
  case 'recovered':return finishGames(memoryIds(live))

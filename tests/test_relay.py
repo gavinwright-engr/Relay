@@ -72,6 +72,38 @@ class RelayTests(unittest.TestCase):
         self.assertTrue(r.short(f.game(), "Test")["review"])
         self.assertEqual(f.board, b)
 
+    def test_replay_one_day_twice(self):
+        path=r.RAW/'20250107-143500-abcd.jsonl'
+        b=r.chess.Board()
+        stream=[]
+        f=r.Follower()
+        def observe():
+            t='2025-01-07T14:35:%02d-08:00'%len(stream)
+            stream.append(r.json.dumps(dict(kind='position',time=t,placement=b.board_fen())))
+            list(f.ingest(r.position(b),t))
+        observe()
+        for moves in ('e4 e5 Nf3 Nc6 Bc4 Bc5 d3 d6','d4 Nf6 c4 g6'):
+            b.reset()
+            for san in moves.split():
+                b.push_san(san)
+                observe()
+        path.write_text('\n'.join(stream))
+        old=f.game()
+        old.headers.pop('FirstMoveAt')
+        old.headers.pop('LastMoveAt')
+        i=r.save(old,'Live USB / BT')
+        (r.SCORES/(path.stem+'-'+str(i)+'.pgn')).write_text(r.pgn(old))
+        ids=r.replay_day('2025-01-07')
+        self.assertEqual(len(ids),2)
+        self.assertEqual(ids[0],i)
+        self.assertEqual(ids,r.replay_day('2025-01-07'))
+        self.assertEqual(r.get(i)['pgn'],r.pgn(old))
+        self.assertTrue(r.json.loads(r.get(ids[1])['summary'])['review'])
+        self.assertEqual(r.json.loads(r.get(i)['summary'])['h']['LastMoveAt'][11:19],'14:35:08')
+        self.assertEqual(r.replay_day('2025-01-08'),[])
+        r.api('trash',dict(ids=[ids[1]],value=1))
+        self.assertEqual(r.replay_day('2025-01-07'),[i])
+
     def test_chess960(self):
         b = r.chess.Board.from_chess960_pos(77)
         f = r.Follower()

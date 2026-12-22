@@ -87,13 +87,17 @@ class Follower:
     def begin(self,idx,rev,at,custom=None):
         self.board=custom or (chess.Board() if idx==518 else chess.Board.from_chess960_pos(idx))
         self.flip=rev;self.times=[];self.gid=None;self.result='*';self.pending=False;self.notice='Ready for the first move'
+        self.move_dates=[None]*len(self.board.move_stack);self.inferred=False
         self.terminal=False;self.start=at;self.source=None;self.bridged=[];self.lastok=at;self.gap=False
     def game(self):
         h={'Event':'DGT memory' if not self.start else 'DGT recording','Round':str(self.count+1),'Result':self.result}
         if self.start:h.update(Date=self.start[:10].replace('-','.'),Time=self.start[11:19])
+        if self.move_dates and self.move_dates[0]:h['FirstMoveAt']=self.move_dates[0]
+        if self.move_dates and self.move_dates[-1]:h['LastMoveAt']=self.move_dates[-1]
         h.update({k:v for k,v in self.labels.items() if v and k in ('White','Black','Site','Event')})
         g=makegame(self.board,h,self.times)
         for k,node in enumerate(g.mainline(),1):
+            if self.inferred and k==1:node.comment=(node.comment+' [Review] New game inferred from consecutive opening positions.').strip()
             if k in self.bridged:node.comment=(node.comment+' [Review] Reconstructed from the next complete position.').strip()
         if self.gap or (self.pending and not self.terminal):
             g.end().comment=(g.end().comment+' [Review] Unmatched board changes after the last verified position.').strip()
@@ -127,7 +131,8 @@ class Follower:
             if at and self.lastok and (dt.datetime.fromisoformat(at)-dt.datetime.fromisoformat(self.lastok)).total_seconds()>90:self.gap=True
             self.result=k;self.terminal=True;self.notice='Result recorded from kings'
             yield self.game(),'finish';return
-        def push(mv):
+        def push(mv,when=at):
+            self.move_dates.append(when)
             self.times.append(clock[int((not b.turn)^self.flip)] if clock else None)
             b.push(mv)
         move=options(b.fen(),b.chess960).get(s)
@@ -137,14 +142,15 @@ class Follower:
             prev=b.copy(stack=1);prev.pop()
             alt=options(prev.fen(),prev.chess960).get(s)
             if s==position(prev) or alt:
-                b.pop();self.times.pop()
+                b.pop();self.times.pop();self.move_dates.pop()
+                self.bridged=[k for k in self.bridged if k<=len(b.move_stack)]
                 if alt:push(alt);msg='Revised move'
                 else:msg='Takeback'
             else:
                 pair=bridge(b,s)
                 if not pair:
                     self.pending=True;self.notice='Waiting for a legal position';return
-                push(pair[0]);self.bridged.append(len(b.move_stack));push(pair[1]);msg='Two moves reconstructed · review'
+                push(pair[0],None);self.bridged.append(len(b.move_stack));push(pair[1]);msg='Two moves reconstructed · review'
         else:
             self.pending=True;self.notice='Waiting for a legal position';return
         self.pending=False;self.lastok=at;self.result=result_of(b)
@@ -180,17 +186,65 @@ def events(src):
         if row.get('kind')=='resume':yield row
         if row.get('kind')=='clock':clock=row.get('seconds')
         if row.get('kind')=='position':yield unpack(row['placement']),row.get('time'),clock,None
-def recover(seq):
+@lru_cache(maxsize=1)
+def opening_positions():
+    # Only unambiguous one- and two-ply starts, never an arbitrary midgame.
+    starts={}
+    for pos,first in options(chess.STARTING_FEN,False).items():
+        starts[pos]=(first,)
+        board=chess.Board()
+        board.push(first)
+        for reply,second in options(board.fen(),False).items():
+            starts[reply]=(first,second)
+    return starts
+
+def recover(seq, keep_short=False):
+    """Replay the log. A missed reset needs two consecutive legal new positions."""
     f=Follower()
+    candidate=None
     for args in seq:
         if isinstance(args,dict):
             prior=next(readpgn(args['pgn']))
             f.begin(518,args['flip'],args['time'],prior.end().board())
             f.times=[n.clock() for n in prior.mainline()]
+            candidate=None
             continue
-        for g,why in f.ingest(*args):
-            if why=='close' and g.end().ply()-g.board().ply()>=2:yield g
+        s,at,clock,begin=args
+        changes=list(f.ingest(*args))
+        for g,why in changes:
+            if why=='close' and (keep_short or g.end().ply()-g.board().ply()>=2):yield g
+        b=f.board
+        if (changes or not b or b.chess960 or not b.move_stack or
+                not (f.pending or f.terminal) or s in (position(b),position(b)[::-1])):
+            candidate=None
+            continue
+        if not f.terminal and len(b.move_stack)<6:continue
+        if candidate:
+            oriented=s[::-1] if candidate.flip else s
+            if oriented in options(candidate.board.fen(),False):
+                yield f.game()
+                f=candidate
+                candidate=None
+                list(f.ingest(*args))
+                continue
+            # Allow a piece in hand, but not an unrelated settled position.
+            if s.count('.')>32:continue
+            candidate=None
+        if s.count('.')!=32:continue
+        for flip in (False,True):
+            moves=opening_positions().get(s[::-1] if flip else s)
+            if not moves:continue
+            candidate=Follower()
+            candidate.count=f.count+1
+            candidate.begin(518,flip,at)
+            candidate.inferred=True
+            for j,move in enumerate(moves):
+                candidate.board.push(move)
+                candidate.times.append(None)
+                candidate.move_dates.append(at if j==len(moves)-1 else None)
+            break
     if f.board and f.board.move_stack:yield f.game()
+
 def legacy(src):
     data=json.loads(src)
     for row in data:

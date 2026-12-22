@@ -5,6 +5,7 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from reader import *
 from online import Studies
+import sessions
 import mimetypes, secrets, shutil, sqlite3, os, time, threading, subprocess, base64, zipfile, hashlib
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from urllib.parse import urlsplit
@@ -34,10 +35,12 @@ def digest(g):
 def short(g,source):
     b=g.board(); line=[];review=False
     for n in g.mainline():
+        label=str(b.fullmove_number)+('. ' if b.turn else '… ')+b.san(n.move)
         line.append(b.san(n.move));b.push(n.move)
         if re.search(r'\[Review\]|stops at|cannot be played|opening move order|stops before',n.comment,re.I):review=True
     h=g.headers;end=b.outcome()
-    return dict(h=dict(h),count=len(line),first=' '.join(line[:6]),last=line[-1] if line else '',source=source,
+    return dict(h=dict(h),board=position(b),uci=b.peek().uci() if line else '',
+                label=label if line else '',count=len(line),first=' '.join(line[:6]),last=line[-1] if line else '',source=source,
                 condition=end.termination.name.replace('_',' ').capitalize() if end else '',review=review)
 def save(g,source,i=None,collection='',manual=False):
     digest0=digest(g);body=pgn(g);summary=json.dumps(short(g,source))
@@ -67,6 +70,12 @@ def ingest(games,source):
             added.append(save(g,source))
     return dict(added=added,duplicates=duplicates,existing=existing)
 def listing():
+    # Lazily upgrade scores from previous versions, without changing any PGN.
+    with lock,db:
+        for row in db.execute("select id,pgn,summary from games where summary not like ?", ('%"board":%',)).fetchall():
+            old=json.loads(row['summary'])
+            view=short(next(readpgn(row['pgn'])),old['source'])
+            db.execute("update games set summary=? where id=?",(json.dumps(view),row['id']))
     return [dict(json.loads(r['summary']),**{k:r[k] for k in ('id','star','trash','collection','stamp','rev')}) for r in db.execute('select id,star,trash,collection,stamp,summary,rev from games order by id desc')]
 def nodeat(g,idx):
     nd=g
@@ -149,6 +158,70 @@ def ports():
     return sorted(out,key=lambda p:not p['dgt'])
 def rawfile(ext):
     return RAW/(dt.datetime.now().strftime('%Y%m%d-%H%M%S')+'-'+secrets.token_hex(3)+ext)
+def session_rows(ids):
+    with lock:
+        rows=[get(i) for i in dict.fromkeys(ids)]
+        if any(row['trash'] or (capture.active and capture.gid==row['id']) for row in rows):
+            raise ValueError('Choose finished games outside Trash.')
+        return rows
+
+def replay_session(path,ids):
+    """Associate only this recording's PGNs. Never overwrite or restore edited games."""
+    if not ids or not path.is_file() or path.is_symlink():return ids
+    raw=path.read_text(encoding='utf8')
+    records=list(events(raw))
+    if any(isinstance(item,dict) for item in records):return ids  # resumed game
+    with lock:
+        rows=[get(i) for i in ids]
+        remaining=[(r,digest(next(readpgn(r['original'])))) for r in rows]
+        ordered=[]
+        for g in recover(records,keep_short=True):
+            key=digest(g)
+            match=next((pair for pair in remaining if pair[1]==key),None)
+            if match:
+                remaining.remove(match)
+                r=match[0]
+                if r['trash']:continue
+                ordered.append(r['id'])
+                if r['pgn']==r['original'] and 'FirstMoveAt' not in r['pgn']:
+                    # Backfill sensor times in the display only. Preserve the original PGN.
+                    view=short(next(readpgn(r['pgn'])),json.loads(r['summary'])['source'])
+                    for tag in ('FirstMoveAt','LastMoveAt'):
+                        if tag in g.headers:view['h'][tag]=g.headers[tag]
+                    with db:db.execute('update games set summary=? where id=?',(json.dumps(view),r['id']))
+            elif 'New game inferred' in g.variation(0).comment:
+                i=save(g,'Capture log')
+                (SCORES/(path.stem+'-'+str(i)+'.pgn')).write_text(pgn(g)+'\n',encoding='utf8')
+                ordered.append(i)
+        return ordered+[r['id'] for r,key in remaining if not r['trash']]
+
+def finish_session(ids, directory=None):
+    ids=list(dict.fromkeys(ids))
+    with lock:
+        rows=[get(i) for i in ids]
+        rows=[r for r in rows if not r['trash'] and json.loads(r['summary'])['count']]
+        if not rows:return None
+    bundle=sessions.package(directory or HOME/'Sessions'/stamp()[:10],rows)
+    with lock,db:
+        db.execute('insert or replace into config values(?,?)',('lastSession',json.dumps([r['id'] for r in rows])))
+    return bundle
+
+def replay_day(date):
+    """Upgrade only local live captures for the requested date, never undated memory."""
+    day=dt.date.fromisoformat(date)
+    ids=[]
+    for path in sorted(RAW.glob(day.strftime('%Y%m%d')+'-*.jsonl')):
+        known=sorted(int(file.stem.split('-')[-1]) for file in SCORES.glob(path.stem+'-*.pgn')
+                     if file.stem.split('-')[-1].isdigit())
+        if known:
+            try:ids.extend(replay_session(path,known))
+            except (ValueError, OSError, StopIteration) as ex:
+                print('Kept saved games. Could not replay',path.name,str(ex))
+    for item in reversed(listing()):
+        if (not item['trash'] and item['count'] and item['source']=='Live USB / BT'
+            and item['h'].get('Date')==day.strftime('%Y.%m.%d')):ids.append(item['id'])
+    return list(dict.fromkeys(ids))
+
 class Capture:
     def __init__(self):
         self.active=False;self.gid=None;self.state={'status':'Disconnected','total':0,'board':None,'games':[]}
@@ -193,7 +266,7 @@ class Capture:
                 pending.replace(score)
             except OSError as ex:msg('Library saved. Extra PGN copy failed. '+str(ex))
             if self.gid not in st['games']:st['games']=st['games']+[self.gid]
-            st['total']=len(list(game.mainline_moves()));st['gid']=self.gid;st['lastMove']=game.end().san() if game.variations else ''
+            st['uci']=game.end().move.uci() if game.variations else '';st['total']=len(list(game.mainline_moves()));st['gid']=self.gid;st['lastMove']=game.end().san() if game.variations else ''
         try:
             if sys.platform=='darwin':
                 try:awake=subprocess.Popen(['/usr/bin/caffeinate','-i','-w',str(os.getpid())])
@@ -267,7 +340,7 @@ class Capture:
                                 continue
                             for game,why in f.ingest(current,at,st.get('clock')):
                                 if why=='close':
-                                    update(game);self.gid=None;st['gid']=None;st['total']=0;st['lastMove']='';msg('New setup')
+                                    update(game);self.gid=None;st['gid']=None;st['total']=0;st['lastMove']='';st['uci']='';msg('New setup')
                                     if self.nextlabels is not None:f.labels=self.nextlabels;self.labels=f.labels;self.nextlabels=None;st['labels']=self.labels
                                 else:
                                     update(game)
@@ -282,6 +355,16 @@ class Capture:
         finally:
             try:
                 if f.board and f.board.move_stack and self.gid:update(f.game())
+                if st['games']:
+                    st['games']=replay_session(fp,st['games'])
+                ids=st['games'] or st.get('imported',[])
+                if ids:
+                    bundle=finish_session(ids)
+                    if bundle:st['bundle']=str(bundle)
+            except Exception as ex:
+                st['error']='Check the saved scores. '+str(ex)
+                st['status']='Review needed'
+                msg(st['error'])
             finally:
                 self.active=False
                 if awake and awake.poll() is None:awake.terminate()
@@ -415,6 +498,15 @@ def review_api(k, d):
 
 def api(k,d):
     if k=='share' or k.startswith('li-'):return review_api(k,d)
+    if k=='tabs':
+        rows=session_rows(d['ids'])
+        return dict(browser=sessions.open_tabs(rows),count=len(rows))
+    if k=='packet':
+        rows=session_rows(d['ids'])
+        bundle=sessions.package(HOME/'Sessions'/stamp()[:10],rows)
+        if not bundle:raise ValueError('No games selected.')
+        if sys.platform=='darwin':subprocess.Popen(['/usr/bin/open','-R',str(bundle)])
+        return dict(path=str(bundle))
     if k=='swaplive':
         if not capture.active:raise ValueError('Connect a board first')
         r=dict(capture.nextlabels or capture.labels)

@@ -97,6 +97,12 @@ def recover(relay, port, directory):
 def main():
     if sys.platform != 'darwin':
         raise RuntimeError('Run on the Mac connected to your DGT.')
+    import argparse
+    import datetime
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--analysis-date',type=datetime.date.fromisoformat)
+    args=parser.parse_args()
+    bundle=None
     home = install.SUPPORT
     home.mkdir(mode=0o700, parents=True, exist_ok=True)
     choices = (Path('/Applications'), Path.home() / 'Applications')
@@ -122,13 +128,26 @@ def main():
         sys.path.insert(0, str(install.ROOT))
         import relay
         try:
-            ports = relay.ports()
+            ports = [] if args.analysis_date else relay.ports()
             port = choose_port(ports, relay.watch.device)
             if port:
                 try:
                     report = recover(relay, port, directory)
                 except (OSError, ValueError, sqlite3.Error) as exc:
                     report = 'Board recovery incomplete. '+str(exc)+' Use Read memory to retry.'
+            elif args.analysis_date:
+                ids=relay.replay_day(args.analysis_date.isoformat())
+                bundle=relay.finish_session(ids,directory)
+                report=f'{len(ids)} dated live games on {args.analysis_date}. Board memory untouched.'
+                if bundle:
+                    rows=relay.session_rows(ids)
+                    for row in rows:
+                        print('Game',row['id'],row['pgn'],sep='\n')
+                    try:
+                        browser=relay.sessions.open_tabs(rows)
+                        report+=f' Sent {len(rows)} games to {browser}, one tab each.'
+                    except (ValueError,OSError) as exc:
+                        report+=' '+str(exc)
             else:
                 report = 'Board not read. Connect the DGT and choose Read memory in Relay.'
         finally:
@@ -138,6 +157,7 @@ def main():
     if (directory/'Board games.pgn').is_file() or 'incomplete' in report:
         subprocess.run(['/usr/bin/open', str(directory)])
     result = install.install(folder)
+    if bundle:subprocess.run(['/usr/bin/open','-R',str(bundle)])
     install.dialog('\n\n'.join([result[0], report, 'Local recovery folder\n'+str(directory)]))
 
 

@@ -4,7 +4,7 @@ Play on your DGT e-Board. Relay saves the score on your Mac and gets it ready fo
 
 [Download for Mac](https://github.com/gavinwright-engr/Relay/archive/refs/heads/main.zip) · [Get started](#get-started) · [Record](#record-a-session) · [Review online](#review-online) · [Recovery](#recover-stored-games)
 
-![Relay home with Record live, Read memory and recent games](docs/images/home.png)
+![Relay showing two simulated games with the last moves highlighted](docs/images/boards.png)
 
 **Early release · One board · macOS**  
 Tested with saved DGT recordings, an emulated serial board and simulated online responses. Real-board USB and Bluetooth verification and live account testing are still needed. Try a short game before relying on Relay for an important session.
@@ -52,7 +52,15 @@ Each run makes a separate folder in `~/Library/Application Support/Wrightec Rela
 
 ## Review online
 
-**Stop & save** brings up the saved game. For an older recording, use **Review** on the home screen. Edit the players and result if needed. Session arrows let you step through several games. **Edit → Reverse previous pair** switches sides for a rematch.
+**Stop & save** shows one board per game. Gold marks the last saved move. Click a board to open its final position. **Check score** marks uncertain moves or boundaries. Relay replays the log after play. If a standard reset was missed, it looks for a fresh opening position followed by a legal continuation. It keeps the original recording. Board memory without a date stays undated.
+
+Relay saves individual PGNs and a verified ZIP under **Sessions** in its local support folder. Use the download icon beside **Last session** to reveal a fresh copy in Finder. The ZIP includes any saved names and notes.
+
+**Open in Chess.com** sends each last-session score to a separate Analysis tab. To choose a different group, use **All games**, select the boards and click **Chess.com tabs**. Relay uses a new Chrome window when installed or asks Safari to create tabs. Safari may ask for Automation access. The links contain moves and results, omit names and notes, and may stay in browser history. The board may start on move one. Check the move list or use **Last Move**. Saving to a collection remains a separate action.
+
+To update and open only a specific day’s recorded games, run `/usr/bin/python3 -IB mac/update.py --analysis-date YYYY-MM-DD` from a trusted checkout. This command opens the analysis tabs immediately and reveals the ZIP. It skips the serial download and excludes undated games.
+
+**Individual review.** For an older recording, use **Review** on the home screen. Edit the players and result if needed. Session arrows let you step through several games. **Edit → Reverse previous pair** switches sides for a rematch.
 
 | Chess.com | Lichess |
 | --- | --- |

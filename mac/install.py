@@ -33,17 +33,18 @@ def build(app):
     executable = contents / 'MacOS/Relay'
     runtime.mkdir(parents=True)
     executable.parent.mkdir()
-    for name in ('relay.py', 'reader.py', 'online.py', 'COPYING.txt', 'Credits.txt'):
+    for name in ('relay.py', 'reader.py', 'online.py', 'sessions.py', 'COPYING.txt', 'Credits.txt'):
         shutil.copyfile(ROOT / name, runtime / name)
     for name in ('web', 'vendor', 'licenses'):
         shutil.copytree(ROOT / name, runtime / name,
                         ignore=shutil.ignore_patterns('*.pyc', '__pycache__', '.DS_Store', '._*'))
     shutil.copyfile(MAC / 'Relay.icns', runtime.parent / 'Relay.icns')
     info = dict(CFBundleName='Relay', CFBundleDisplayName='Relay', CFBundleIdentifier=ID,
-                CFBundleVersion='5', CFBundleShortVersionString='0.4.1', CFBundlePackageType='APPL',
+                CFBundleVersion='6', CFBundleShortVersionString='0.5.0', CFBundlePackageType='APPL',
                 CFBundleExecutable='Relay', CFBundleIconFile='Relay.icns', RelayPython=sys.executable,
                 LSMinimumSystemVersion='13.0', NSPrincipalClass='NSApplication',
                 NSHighResolutionCapable=True, NSAppTransportSecurity=dict(NSAllowsLocalNetworking=True),
+                NSAppleEventsUsageDescription='Open each selected game in a separate Safari analysis tab.',
                 NSBluetoothAlwaysUsageDescription='Read moves from a paired DGT board.')
     (contents / 'Info.plist').write_bytes(plistlib.dumps(info))
     subprocess.run(['/usr/bin/xcrun', '--sdk', 'macosx', 'clang', '-fobjc-arc', '-fblocks',

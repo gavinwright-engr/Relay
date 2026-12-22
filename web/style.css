@@ -116,3 +116,47 @@ dialog summary{font-size:13px;font-weight:550;color:var(--green);cursor:pointer}
  .batch{width:100%;justify-content:center}
  .desk .btn{font-size:12px}
 }
+
+/* Recorded positions */
+#dock{padding:22px 28px}
+.docktext{max-width:76%}
+.docktext p{margin:5px 0 14px}
+.dockart img{width:130px}
+.sessionbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:var(--soft);border-radius:13px;padding:15px 18px;margin-top:18px}
+.sessionbar small,.stamp{display:block;margin-top:5px;font-size:12px;font-variant-numeric:tabular-nums}
+.scoregrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(244px,100%),1fr));gap:18px}
+.scorecard{min-width:0;padding:16px;border-radius:16px;background:white;border:1px solid var(--line);box-shadow:var(--sh)}
+.scorecard:hover{border-color:#adc1b3}
+.scorecard .row{gap:8px;min-height:26px}
+.scorecard .badge{margin-left:auto}
+.scorecard .fav{width:24px;height:24px}
+.diagram{display:grid;width:100%;aspect-ratio:1;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);padding:0;margin:13px 0 10px;overflow:hidden;border-radius:7px}
+.tile{background:var(--sq1);display:grid;place-items:center;min-width:0;min-height:0;position:relative}
+.tile.shade{background:var(--sq2)}
+.tile.played{background:#f7e486}
+.tile.landed{background:#f4c65d;box-shadow:inset 0 0 0 2px #bc8217}
+.tile img{position:absolute;width:94%;height:94%;pointer-events:none}
+.lastrow{gap:8px;min-height:26px;margin-bottom:9px}
+.lastrow b{font-size:16px;font-variant-numeric:tabular-nums}
+.lastrow small{font-size:12px}
+.verify{color:#874a12;background:#fff1da;font-size:11px;font-weight:600;padding:4px 6px;border-radius:5px}
+.past{margin:30px 0 14px}
+.allcards{margin:12px 0}
+@media(max-width:640px){.docktext{max-width:100%}.dockart{display:none}#dock{padding:18px}.scoregrid{gap:12px}}
+#dock.compact{padding:15px 20px}
+.compact .dockart,.compact .docktext p{display:none}
+.compact .docktext{max-width:none;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.compact .docktext h1{font-size:25px}
+.compact+.sessionbar{margin-top:12px}
+.desk:has(.compact) .sectionhead{margin:17px 0 11px}
+@media(min-width:800px){
+ #recent .scoregrid.pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #recent .pair .scorecard{display:grid;grid-template-columns:minmax(0,1fr) 116px;grid-template-rows:auto auto 1fr auto auto;gap:0 15px}
+ #recent .pair .diagram{grid-column:1;grid-row:1/6;margin:0;align-self:center}
+ #recent .pair .scorecard>.row{flex-wrap:wrap;grid-column:2;align-content:start}
+ #recent .pair .stamp{line-height:1.65}
+ #recent .pair .lastrow{align-self:end;flex-direction:column;align-items:start;gap:4px;margin-block:12px}
+ #recent .pair .lastrow b{font-size:19px}
+ #recent .pair .spread:last-child{flex-direction:column;align-items:start;gap:11px}
+ #recent .pair .btn{width:100%}
+}

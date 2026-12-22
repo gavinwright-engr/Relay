@@ -231,7 +231,7 @@ let visible=[]
 function library(which='all',f=''){
  go('library');filter=which;folder=f;selected.clear();search='';filterResult='';sidebar()
  header(({all:'All games',favorites:'Favorites',attention:'Needs review',trash:'Trash',folder:f})[which],'On this computer',button('manual','New game','plus')+button('import','Import','upload','primary'))
- html('view','<div class="library"><div class="tools"><div class="search">'+ico('search')+'<input type="search" id="search" placeholder="Search player, event, date or opening moves"></div><select id="outcome">'+opts([['','All results'],...results],'')+'</select><select id="sort">'+opts([['default','Library order'],['date','Newest played'],['length','Longest first']],sort)+'</select></div><div id="selectbar"></div><div class="panel" id="entries"></div></div>')
+ html('view','<div class="library"><div class="tools"><div class="search">'+ico('search')+'<input type="search" id="search" placeholder="Search player, event, date or opening moves"></div><select id="outcome">'+opts([['','All results'],...results],'')+'</select><select id="sort">'+opts([['default','Library order'],['date','Newest played'],['length','Longest first']],sort)+'</select></div><div id="selectbar"></div><div id="entries"></div></div>')
  $('search').oninput=()=>{search=val('search').toLowerCase();drawList()}
  $('outcome').onchange=()=>{filterResult=val('outcome');drawList()}
  $('sort').onchange=()=>{sort=val('sort');drawList()};drawList()
@@ -241,11 +241,8 @@ function drawList(){
  if(sort==='length')visible.sort((a,b)=>b.count-a.count)
  if(sort==='date')visible.sort((a,b)=>((b.h.Date||'')+(b.h.Time||'')).replaceAll('?','0').localeCompare(((a.h.Date||'')+(a.h.Time||'')).replaceAll('?','0')))
  const visibleIds=new Set(visible.map(v=>v.id));selected=new Set([...selected].filter(v=>visibleIds.has(v)))
- html('selectbar','<div class="spread selectbar"><small>'+(selected.size?selected.size+' selected':visible.length+(visible.length===1?' game':' games'))+'</small><div class="row wrap">'+(selected.size?(filter==='trash'?button('recover','Restore','archive','slim'):button('sendselected','Review','arrow-up-right','slim')+button('organize','Collect','folder-plus','slim')+button('remove','Trash','trash','slim')):'')+button('bulkexport',selected.size?'Export':'Export all','download','slim',visible.length?'':'disabled')+'</div></div>')
- html('entries',visible.length?'<div class="entry head"><input type="checkbox" aria-label="Select all" id="selectall" '+(selected.size===visible.length?'checked':'')+'><span>Players</span><span class="meta">Event</span><span class="cnt">Moves</span><span>Result</span><span></span><span></span></div>'+visible.map(o=>{
-   let h=o.h
-   return '<div class="entry" data-id="'+o.id+'"><input aria-label="Select game '+o.id+'" type="checkbox" data-check="'+o.id+'" '+(selected.has(o.id)?'checked':'')+'><div class="clip"><button data-act="open" class="clip" style="max-width:100%;display:block;text-align:left"><strong class="clip">'+esc(title(h,'White')+'  ·  '+title(h,'Black'))+'</strong><small>'+esc(day(h.Date)+'  ·  '+(h.Time||'Game '+o.id))+'</small></button></div><div class="meta clip">'+esc(h.Event)+'<br><small>'+esc(h.Round==='?'?o.source:'Round '+h.Round)+'</small></div><span class="cnt">'+Math.ceil(o.count/2)+'</span><span class="badge">'+result(h.Result)+'</span><span class="warning" title="'+(o.review?'Incomplete score or inferred move':'')+'">'+(o.review?ico('flag'):'')+'</span>'+ib('star','star','Favorite',o.star?'fav on':'fav')+'</div>'
- }).join(''):'<div class="empty">'+ico('library')+'<p>No games match this view.</p>'+button('import','Import games','upload')+'</div>')
+ html('selectbar','<div class="spread selectbar"><small>'+(selected.size?selected.size+' selected':visible.length+(visible.length===1?' game':' games'))+'</small><div class="row wrap">'+(selected.size?(filter==='trash'?button('recover','Restore','archive','slim'):button('tabselected','Chess.com tabs','arrow-up-right','primary slim','title="One tab per selected game. Moves only, no names. Links may stay in history."')+button('sendselected','Review','arrow-up-right','slim')+button('organize','Collect','folder-plus','slim')+button('remove','Trash','trash','slim')):'')+button('bulkexport',selected.size?'Export':'Export all','download','slim',visible.length?'':'disabled')+'</div></div>')
+ html('entries',visible.length?'<label class="checkrow allcards"><input type="checkbox" id="selectall" '+(selected.size===visible.length?'checked':'')+'>Select all</label>'+gameCards(visible,true):'<div class="empty">'+ico('library')+'<p>No games match this view.</p>'+button('import','Import games','upload')+'</div>')
  if($('selectall'))$('selectall').onchange=e=>{selected=new Set(e.target.checked?visible.map(x=>x.id):[]);drawList()}
 }
 function headerForm(){
@@ -322,7 +319,7 @@ async function poll(){
    if(page==='home'&&!$('modal').open)livePage()
    else if(page==='live')livePage()
    else if(page==='review')toast('Board recording started')
-  }else if(changed&&page==='live'){
+  }else if(changed&&(page==='live'||page==='home')){
    livePage()
    if(!closingSession&&!$('modal').open)await sessionSaved(res)
   }
